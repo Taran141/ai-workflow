@@ -1,9 +1,13 @@
 import { Injectable } from "@angular/core";
 import { Router } from "@angular/router";
-import { tap } from "rxjs";
-import { AuthResponse } from "../models/auth.models";
+import { finalize, tap } from "rxjs";
+import { AuthResponse, User } from "../models/auth.models";
 import { ApiService } from "./api.service";
 import { AuthStateService } from "./auth-state.service";
+
+interface MessageResponse {
+  message: string;
+}
 
 @Injectable({ providedIn: "root" })
 export class AuthService {
@@ -25,8 +29,38 @@ export class AuthService {
     );
   }
 
+  /** Ends the session on the server (revokes the refresh cookie), then locally. */
   logout() {
-    this.authState.clearSession();
-    this.router.navigateByUrl("/auth/login");
+    this.api
+      .post<void>("/auth/logout", {})
+      .pipe(
+        finalize(() => {
+          this.authState.clearSession();
+          this.router.navigateByUrl("/auth/login");
+        })
+      )
+      .subscribe({ error: () => undefined });
+  }
+
+  forgotPassword(email: string) {
+    return this.api.post<MessageResponse>("/auth/forgot-password", { email });
+  }
+
+  resetPassword(token: string, password: string) {
+    return this.api.post<MessageResponse>("/auth/reset-password", { token, password });
+  }
+
+  verifyEmail(token: string) {
+    return this.api.post<User>("/auth/verify-email", { token }).pipe(
+      tap((user) => {
+        if (this.authState.user?._id === user._id) {
+          this.authState.updateUser(user);
+        }
+      })
+    );
+  }
+
+  resendVerification() {
+    return this.api.post<MessageResponse>("/auth/resend-verification", {});
   }
 }

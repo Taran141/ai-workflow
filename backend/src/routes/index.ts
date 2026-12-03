@@ -8,7 +8,6 @@ import workflowRoutes from "./workflow.routes";
 
 const router = Router();
 
-router.get("/health", (_req, res) => res.json({ status: "ok" }));
 router.use("/auth", authRoutes);
 router.use("/workflows", workflowRoutes);
 router.use("/tasks", taskRoutes);

@@ -4,6 +4,7 @@ export interface User {
   email: string;
   phone?: string;
   role: "admin" | "user";
+  emailVerified?: boolean;
 }
 
 export interface AuthResponse {

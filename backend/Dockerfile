@@ -1,16 +1,19 @@
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
-COPY . .
+RUN npm ci
+COPY tsconfig.json ./
+COPY src ./src
 RUN npm run build
 
-FROM node:20-alpine
+FROM node:22-alpine
+ENV NODE_ENV=production
 WORKDIR /app
 COPY package*.json ./
-RUN npm install --omit=dev
+RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist ./dist
-COPY .env.example ./.env
+# Configuration (secrets included) is supplied at runtime via env_file / environment, never baked into the image.
+USER node
 EXPOSE 3000
-CMD ["npm", "start"]
-
+# Run node directly (not via npm) so it receives SIGTERM from `docker stop`.
+CMD ["node", "dist/server.js"]

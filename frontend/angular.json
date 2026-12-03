@@ -25,7 +25,8 @@
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
           "options": {
-            "buildTarget": "ai-workflow-frontend:build"
+            "buildTarget": "ai-workflow-frontend:build",
+            "proxyConfig": "proxy.conf.json"
           }
         },
         "test": {

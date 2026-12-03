@@ -3,22 +3,45 @@ import { Observable } from "rxjs";
 import { io, Socket } from "socket.io-client";
 import { appConfig } from "../config/app-config";
 import { AuthStateService } from "./auth-state.service";
+import { SessionService } from "./session.service";
 
 @Injectable({ providedIn: "root" })
 export class SocketService {
   private socket?: Socket;
   private readonly listeners = new Map<string, Set<(payload: unknown) => void>>();
+  private readonly joinedWorkflows = new Set<string>();
+  private retriedAuth = false;
 
-  constructor(private readonly authState: AuthStateService) {}
+  constructor(
+    private readonly authState: AuthStateService,
+    private readonly session: SessionService
+  ) {}
 
   connect() {
     if (this.socket || !this.authState.token) {
       return;
     }
-    this.socket = io(appConfig.socketUrl, {
+    this.socket = io(appConfig.socketUrl || window.location.origin, {
       autoConnect: true,
       reconnection: true,
-      auth: { token: this.authState.token }
+      // A callback (not a fixed value) so every reconnect sends the current, possibly refreshed, access token.
+      auth: (callback) => callback({ token: this.authState.token })
+    });
+
+    // Rooms belong to a single server-side connection, so rejoin them after every (re)connect.
+    this.socket.on("connect", () => {
+      this.retriedAuth = false;
+      this.joinedWorkflows.forEach((workflowId) => this.socket?.emit("workflow:join", workflowId));
+    });
+
+    // A reconnect after the access token expired is rejected and not retried by Socket.IO itself:
+    // refresh the token and try once more.
+    this.socket.on("connect_error", (error) => {
+      if (error.message !== "Unauthorized" || this.socket?.active || this.retriedAuth) {
+        return;
+      }
+      this.retriedAuth = true;
+      this.session.refresh().subscribe({ next: () => this.socket?.connect(), error: () => undefined });
     });
 
     this.listeners.forEach((handlers, eventName) => {
@@ -29,14 +52,21 @@ export class SocketService {
   disconnect() {
     this.socket?.disconnect();
     this.socket = undefined;
+    this.joinedWorkflows.clear();
   }
 
   joinWorkflow(workflowId: string) {
-    this.socket?.emit("workflow:join", workflowId);
+    this.joinedWorkflows.add(workflowId);
+    if (this.socket?.connected) {
+      this.socket.emit("workflow:join", workflowId);
+    }
   }
 
   leaveWorkflow(workflowId: string) {
-    this.socket?.emit("workflow:leave", workflowId);
+    this.joinedWorkflows.delete(workflowId);
+    if (this.socket?.connected) {
+      this.socket.emit("workflow:leave", workflowId);
+    }
   }
 
   on<T>(eventName: string): Observable<T> {

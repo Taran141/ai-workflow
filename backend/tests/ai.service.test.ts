@@ -1,0 +1,58 @@
+import { AiService } from "../src/services/ai.service";
+
+/** Makes the service believe an OpenAI client is configured and returns `response` as the model output. */
+const withModelResponse = (response: () => unknown) => {
+  const service = new AiService();
+  Object.assign(service, {
+    openAiClient: {},
+    generateWithOpenAi: async () => response()
+  });
+  return service;
+};
+
+describe("AiService", () => {
+  it("normalises untrusted model output", async () => {
+    const service = withModelResponse(() => ({
+      title: "Onboarding",
+      stages: [
+        { name: "Second", order: 2, tasks: [{ title: "Do B", priority: "HIGH", daysFromNow: "4" }] },
+        {
+          name: "First",
+          order: 1,
+          tasks: [
+            { title: "Do A", priority: "Urgent!!", daysFromNow: -10 },
+            { title: "Do C", priority: " Low ", daysFromNow: 99999 }
+          ]
+        }
+      ],
+      automationRules: "not-an-array"
+    }));
+
+    const result = await service.generateWorkflow("anything");
+
+    expect(result.stages.map((stage) => `${stage.order}:${stage.name}`)).toEqual(["1:First", "2:Second"]);
+    expect(result.stages[0].tasks).toEqual([
+      expect.objectContaining({ title: "Do A", priority: "medium", daysFromNow: 0 }),
+      expect.objectContaining({ title: "Do C", priority: "low", daysFromNow: 365 })
+    ]);
+    expect(result.stages[1].tasks[0]).toEqual(expect.objectContaining({ priority: "high", daysFromNow: 4 }));
+    expect(result.automationRules).toEqual([]);
+  });
+
+  it("falls back to the template when the output has the wrong shape", async () => {
+    const result = await withModelResponse(() => ({ title: "x", stages: [] })).generateWorkflow("Create employee onboarding workflow");
+    expect(result.stages.length).toBeGreaterThan(0);
+  });
+
+  it("falls back to the template when the provider fails", async () => {
+    const result = await withModelResponse(() => {
+      throw new Error("provider down");
+    }).generateWorkflow("Create employee onboarding workflow");
+    expect(result.stages.length).toBeGreaterThan(0);
+  });
+
+  it("uses the template when no provider is configured", async () => {
+    const result = await new AiService().generateWorkflow("Create employee onboarding workflow");
+    expect(result.stages.length).toBeGreaterThan(0);
+  });
+});

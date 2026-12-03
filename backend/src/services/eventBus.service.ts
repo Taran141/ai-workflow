@@ -17,6 +17,7 @@ export class EventBusService {
   private readonly handlers = new Map<string, Handler>();
   private readonly repository = new EventRepository();
   private readonly maxRetries = 3;
+  private readonly inFlight = new Set<Promise<void>>();
 
   on(eventName: string, handler: Handler) {
     if (this.handlers.has(eventName)) {
@@ -26,7 +27,28 @@ export class EventBusService {
   }
 
   emit(eventName: string, payload: Record<string, unknown>) {
-    void this.publish(eventName, payload).catch((error) => logger.error(`Failed to publish event ${eventName}`, error));
+    this.track(this.publish(eventName, payload).catch((error) => logger.error(`Failed to publish event ${eventName}`, error)));
+  }
+
+  /**
+   * Waits (up to `timeoutMs`) for handlers that are currently running, e.g. during shutdown.
+   * Retries that are still waiting on their back-off timer stay "pending" and are replayed on the next start.
+   */
+  async drain(timeoutMs: number) {
+    if (!this.inFlight.size) return;
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([
+      Promise.allSettled([...this.inFlight]),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      })
+    ]);
+    clearTimeout(timer);
+  }
+
+  private track(work: Promise<void>) {
+    this.inFlight.add(work);
+    void work.finally(() => this.inFlight.delete(work));
   }
 
   async recoverPending(createdBefore = new Date()) {
@@ -65,11 +87,14 @@ export class EventBusService {
       logger.error(`Event handler failed for ${eventName} (attempt ${attempts}/${this.maxRetries})`, error);
 
       if (!exhausted) {
+        // unref: a pending retry must not keep the process alive during shutdown (it is replayed on restart).
         setTimeout(() => {
-          void this.process(eventId, eventName, payload, attempts).catch((retryError) =>
-            logger.error(`Retry failed for event ${eventName}`, retryError)
+          this.track(
+            this.process(eventId, eventName, payload, attempts).catch((retryError) =>
+              logger.error(`Retry failed for event ${eventName}`, retryError)
+            )
           );
-        }, attempts * 1000);
+        }, attempts * 1000).unref();
       }
     }
   }

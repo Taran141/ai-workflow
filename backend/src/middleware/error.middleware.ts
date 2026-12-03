@@ -3,6 +3,7 @@ import { StatusCodes } from "http-status-codes";
 import mongoose from "mongoose";
 import { logger } from "../config/logger";
 import { AppError } from "../utils/AppError";
+import { reportError } from "../utils/errorTracking";
 import { isDuplicateKeyError } from "../utils/mongo";
 
 const getClientErrorStatus = (error: Error) => {
@@ -11,10 +12,16 @@ const getClientErrorStatus = (error: Error) => {
   return typeof status === "number" && status >= 400 && status < 500 && expose === true ? status : undefined;
 };
 
-export const errorHandler = (error: Error, _req: Request, res: Response, _next: NextFunction) => {
+/** Logs and reports an unexpected error, tagged with the request id so it can be traced. */
+const handleUnexpected = (error: Error, req: Request) => {
+  (req.log ?? logger).error({ err: error }, error.message);
+  reportError(error, { requestId: String(req.id ?? ""), userId: req.user?.userId });
+};
+
+export const errorHandler = (error: Error, req: Request, res: Response, _next: NextFunction) => {
   if (error instanceof AppError) {
     if (error.statusCode >= 500) {
-      logger.error(error.message, error);
+      handleUnexpected(error, req);
     }
     return res.status(error.statusCode).json({ message: error.message, details: error.details });
   }
@@ -39,6 +46,6 @@ export const errorHandler = (error: Error, _req: Request, res: Response, _next: 
     return res.status(clientErrorStatus).json({ message: error.message });
   }
 
-  logger.error(error.message, error);
-  return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ message: "Internal server error" });
+  handleUnexpected(error, req);
+  return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ message: "Internal server error", requestId: req.id });
 };

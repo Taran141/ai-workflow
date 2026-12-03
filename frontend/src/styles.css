@@ -1134,3 +1134,49 @@ body {
     font-size: 1.7rem;
   }
 }
+
+/* Single-card auth pages (forgot / reset password, verify email). */
+.auth-single {
+  width: min(480px, 100%);
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 18px;
+}
+
+.auth-link {
+  color: var(--primary);
+  text-decoration: none;
+  justify-self: start;
+}
+
+.auth-link:hover {
+  text-decoration: underline;
+}
+
+.form-success {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(45, 138, 77, 0.1);
+  color: var(--success);
+}
+
+.verify-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(207, 127, 53, 0.35);
+  background: rgba(207, 127, 53, 0.1);
+  color: var(--text);
+}
+
+.verify-banner span {
+  flex: 1 1 260px;
+}

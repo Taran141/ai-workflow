@@ -1,122 +1,38 @@
 # API Documentation
 
-Base URL: `http://localhost:3000/api`
+## REST API
 
-## Authentication
+The REST API is documented with OpenAPI, generated from the same validation schemas the server enforces:
 
-### POST `/auth/register`
+- Swagger UI: `http://localhost:4200/api/docs/` (Docker) or `http://localhost:3000/api/docs/` (backend directly)
+- Raw OpenAPI document: `/api/docs/openapi.json` (import into Postman, Insomnia, or a client generator)
 
-Registers a user. The role is chosen by the server: the first account becomes `admin`, every later account
-is a `user` (admins can promote people with `PATCH /users/:id/role`).
+Authenticate in Swagger UI with the token returned by `POST /auth/login` (the **Authorize** button).
 
-```json
-{
-  "name": "Jane Doe",
-  "email": "jane@example.com",
-  "password": "Password@123",
-  "phone": "+91 9876543210"
-}
-```
-
-### POST `/auth/login`
-
-Returns JWT and profile.
-
-## Workflows
-
-### GET `/workflows`
-
-Query params:
-
-- `page`
-- `limit`
-- `search`
-- `status`
-- `sortBy`
-- `sortOrder`
-
-### POST `/workflows`
-
-Creates a manual workflow.
-
-### POST `/workflows/generate`
-
-Generates a workflow from an AI prompt.
-
-```json
-{
-  "prompt": "Create employee onboarding workflow"
-}
-```
-
-### GET `/workflows/:id`
-
-Returns workflow details and task summary.
-
-### PATCH `/workflows/:id`
-
-Updates workflow metadata.
-
-### DELETE `/workflows/:id`
-
-Soft-removes workflow access for simple CRUD flows.
-
-## Tasks
-
-### POST `/tasks`
-
-Creates a task.
-
-### PATCH `/tasks/:id`
-
-Updates status, priority, assignee, or deadline.
-
-### DELETE `/tasks/:id`
-
-Deletes a task.
-
-## Notifications
-
-### GET `/notifications`
-
-Returns paginated notifications for the current user.
-
-### PATCH `/notifications/:id/read`
-
-Marks a notification as read.
-
-## Users
-
-### GET `/users`
-
-Lists workspace members. Phone numbers are only included for admins and for your own account.
-
-### PATCH `/users/:id/role`
-
-Admin only. Body: `{ "role": "admin" | "user" }`. Admins cannot change their own role.
-
-## Activity Logs
-
-### GET `/activity-logs`
-
-Returns paginated activity entries with filters:
-
-- `entityType`
-- `entityId`
-- `page`
-- `limit`
+Every response carries an `X-Request-Id` header. Unexpected (500) errors also include `requestId` in the body;
+quote it when reporting a problem so it can be found in the server logs.
 
 ## Socket Events
 
+Connect to the same origin with Socket.IO and pass the JWT as `auth: { token }`. Connections without a valid token
+are rejected.
+
 Client emits:
 
-- `workflow:join`
-- `workflow:leave`
+| Event | Payload | Notes |
+| --- | --- | --- |
+| `workflow:join` | `workflowId` | Subscribe to a workflow's task and comment events. Ignored if you cannot see the workflow. |
+| `workflow:leave` | `workflowId` | Unsubscribe. |
 
 Server emits:
 
-- `workflow-created`
-- `task-updated`
-- `notification-created`
-- `activity-added`
-
+| Event | Sent to | Payload |
+| --- | --- | --- |
+| `workflow-created` | the workflow's owner and participants | `{ workflowId, actorId }` |
+| `workflow-deleted` | the workflow's former members and its room | `{ workflowId }` |
+| `task-updated` | the workflow's room | `{ taskId, workflowId, ... }` (`deleted: true` when a task is removed) |
+| `task-comment-added` | the workflow's room | the new comment |
+| `activity-added` | the workflow's members and admins | the activity entry |
+| `notification-created` | the recipient | `{ notification, unreadCount }` |
+| `notification-read` | the recipient | `{ notification, unreadCount }` |
+| `notification-unread-count` | the recipient (also on connect) | `{ unreadCount }` |

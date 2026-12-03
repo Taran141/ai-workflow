@@ -41,7 +41,7 @@ import { WorkflowStoreService } from "../../core/services/workflow-store.service
             <p>Open a workflow to inspect stages, automations, and downstream tasks.</p>
           </div>
         </div>
-        <ng-container *ngIf="!(loading$ | async); else loadingState">
+        <ng-container *ngIf="(loading$ | async) === false; else loadingState">
           <div class="empty-state" *ngIf="(workflows$ | async)?.length === 0">
             <mat-icon>account_tree</mat-icon>
             <strong>No workflows yet</strong>

@@ -13,7 +13,7 @@ import { AuthStateService } from "../../core/services/auth-state.service";
           <p class="brand-copy">Plan, assign, and monitor team workflows from one calm control center.</p>
         </div>
 
-        <div class="user-badge" *ngIf="currentUser">
+        <div class="user-badge" *ngIf="user$ | async as currentUser">
           <div class="user-avatar">{{ currentUser.name.charAt(0) }}</div>
           <div class="user-meta">
             <div class="user-meta-label">Workspace member</div>
@@ -55,6 +55,13 @@ import { AuthStateService } from "../../core/services/auth-state.service";
         </div>
       </aside>
       <main class="content">
+        <div class="verify-banner" *ngIf="(user$ | async)?.emailVerified === false">
+          <mat-icon>mark_email_unread</mat-icon>
+          <span>Confirm your email address to receive notifications by email. Check your inbox for the link.</span>
+          <button mat-stroked-button type="button" (click)="resendVerification()" [disabled]="resendState !== 'idle'">
+            {{ resendState === 'sent' ? 'Email sent' : resendState === 'sending' ? 'Sending...' : 'Resend email' }}
+          </button>
+        </div>
         <router-outlet></router-outlet>
       </main>
     </div>
@@ -62,11 +69,20 @@ import { AuthStateService } from "../../core/services/auth-state.service";
 })
 export class ShellComponent {
   private readonly authState = inject(AuthStateService);
-  currentUser = this.authState.user;
+  readonly user$ = this.authState.user$;
+  resendState: "idle" | "sending" | "sent" = "idle";
 
   constructor(private readonly authService: AuthService) {}
 
   logout() {
     this.authService.logout();
+  }
+
+  resendVerification() {
+    this.resendState = "sending";
+    this.authService.resendVerification().subscribe({
+      next: () => (this.resendState = "sent"),
+      error: () => (this.resendState = "idle")
+    });
   }
 }

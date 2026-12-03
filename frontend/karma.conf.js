@@ -9,6 +9,13 @@ module.exports = function (config) {
       require("@angular-devkit/build-angular/plugins/karma")
     ],
     browsers: ["ChromeHeadless"],
+    customLaunchers: {
+      // CI containers often cannot use Chrome's sandbox.
+      ChromeHeadlessCI: {
+        base: "ChromeHeadless",
+        flags: ["--no-sandbox"]
+      }
+    },
     singleRun: true
   });
 };

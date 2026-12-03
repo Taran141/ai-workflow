@@ -22,6 +22,20 @@ export class UserRepository {
     return UserModel.findById(id);
   }
 
+  /** Includes the hidden fields needed to change a password. */
+  findByIdWithAuthFields(id: string) {
+    return UserModel.findById(id).select("+password +passwordChangedAt");
+  }
+
+  /** Includes passwordChangedAt, needed to reject access tokens issued before a password reset. */
+  findByIdForSession(id: string) {
+    return UserModel.findById(id).select("+passwordChangedAt");
+  }
+
+  markEmailVerified(id: string) {
+    return UserModel.findByIdAndUpdate(id, { emailVerified: true, emailVerifiedAt: new Date() }, { new: true });
+  }
+
   findManyByIds(ids: string[]) {
     return UserModel.find({ _id: { $in: ids } });
   }

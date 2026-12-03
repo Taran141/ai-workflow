@@ -27,12 +27,14 @@ Production-style SaaS monorepo for AI-generated workflow automation, real-time e
 
 ### 1. Environment
 
-Copy the environment templates:
+Create the backend config from the template and fill in at least `JWT_SECRET`:
 
 ```bash
 cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env
 ```
+
+AI, email and SMS settings are optional. Without them the app uses a built-in workflow template and skips email/SMS.
+The frontend needs no configuration: it calls the API on its own origin (`/api`, `/socket.io`).
 
 ### 2. Run with Docker
 
@@ -40,14 +42,19 @@ cp frontend/.env.example frontend/.env
 docker compose up --build
 ```
 
-Services:
+Open `http://localhost:4200`. nginx in the frontend container serves the app and forwards `/api` and `/socket.io`
+to the backend, so the browser only talks to one origin.
 
-- Frontend: `http://localhost:4200`
-- Backend: `http://localhost:3000`
-- MongoDB: `mongodb://localhost:27017`
-- Redis: `redis://localhost:6379`
+Services (only the app port is reachable from other machines; the rest are bound to localhost):
+
+- App: `http://localhost:4200`
+- Backend (direct, for debugging): `http://localhost:3000/api/health`
+- MongoDB: `mongodb://localhost:27017` (compose uses its own `mongo` container, overriding `MONGODB_URI`)
+- Redis: `redis://localhost:6379` (not used by the app yet)
 
 ### 3. Run Locally Without Docker
+
+You need a MongoDB to point `MONGODB_URI` at (local install or Atlas).
 
 Backend:
 
@@ -57,13 +64,15 @@ npm install
 npm run dev
 ```
 
-Frontend:
+Frontend (the dev server proxies `/api` and `/socket.io` to `localhost:3000` via `proxy.conf.json`):
 
 ```bash
 cd frontend
 npm install
 npm start
 ```
+
+The first account you register becomes the workspace admin; admins can promote others from the People page.
 
 ## Demo Flow
 
@@ -80,19 +89,25 @@ npm start
 
 ## Testing
 
-Backend:
+Backend (tests start their own in-memory MongoDB, and never use the email/SMS/AI keys from your `.env`):
 
 ```bash
 cd backend
+npm run lint
+npm run typecheck
 npm test
 ```
 
-Frontend:
+Frontend (needs Chrome installed for the headless test runner):
 
 ```bash
 cd frontend
+npm run lint
 npm test
 ```
+
+GitHub Actions runs all of the above, plus a Docker image build, on every push to `master` and on every pull request
+(see `.github/workflows/ci.yml`).
 
 ## Interview Framing
 

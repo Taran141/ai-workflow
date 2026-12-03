@@ -9,6 +9,9 @@ export interface UserDocument {
   password: string;
   phone?: string;
   role: Role;
+  emailVerified: boolean;
+  emailVerifiedAt?: Date;
+  passwordChangedAt?: Date;
   notificationPreferences?: {
     email: {
       workflowCreated: boolean;
@@ -32,6 +35,12 @@ const userSchema = new Schema<UserDocument>(
     password: { type: String, required: true, minlength: 8, select: false },
     phone: { type: String, trim: true },
     role: { type: String, enum: ["admin", "user"], default: "user", index: true },
+    // Defaults to true so accounts created before email verification existed keep receiving email;
+    // AuthService.register sets it to false for new sign-ups until they confirm their address.
+    emailVerified: { type: Boolean, default: true },
+    emailVerifiedAt: { type: Date },
+    // Access tokens issued before this moment are rejected (set on password reset).
+    passwordChangedAt: { type: Date, select: false },
     notificationPreferences: {
       email: {
         workflowCreated: { type: Boolean, default: true },
@@ -49,7 +58,7 @@ const userSchema = new Schema<UserDocument>(
     toJSON: {
       // Never serialize the password hash, even when a query explicitly selected it.
       transform: (_doc, ret) => {
-        const { password: _password, __v: _version, ...safe } = ret;
+        const { password: _password, passwordChangedAt: _passwordChangedAt, __v: _version, ...safe } = ret;
         return safe;
       }
     }

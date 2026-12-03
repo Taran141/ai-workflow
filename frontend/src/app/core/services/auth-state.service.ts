@@ -1,18 +1,30 @@
-import { Injectable, inject } from "@angular/core";
+import { Injectable } from "@angular/core";
 import { BehaviorSubject } from "rxjs";
 import { User } from "../models/auth.models";
-import { LocalStorageService } from "./local-storage.service";
 
+const LEGACY_STORAGE_KEYS = ["ai-workflow-token", "ai-workflow-user"];
+
+/**
+ * The signed-in user and their short-lived access token, kept in memory only so an XSS bug cannot read the
+ * token from storage. After a reload the session is restored from the httpOnly refresh cookie (SessionService).
+ */
 @Injectable({ providedIn: "root" })
 export class AuthStateService {
-  private readonly tokenKey = "ai-workflow-token";
-  private readonly userKey = "ai-workflow-user";
-  private readonly storage = inject(LocalStorageService);
-  private readonly userSubject = new BehaviorSubject<User | null>(this.storage.get<User>(this.userKey));
+  private accessToken: string | null = null;
+  private readonly userSubject = new BehaviorSubject<User | null>(null);
   readonly user$ = this.userSubject.asObservable();
 
+  constructor() {
+    // Older versions persisted the token in localStorage; remove it.
+    try {
+      LEGACY_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+    } catch {
+      // Storage can be unavailable (e.g. blocked); nothing to clean up then.
+    }
+  }
+
   get token() {
-    return this.storage.get<string>(this.tokenKey);
+    return this.accessToken;
   }
 
   get user() {
@@ -20,14 +32,16 @@ export class AuthStateService {
   }
 
   setSession(token: string, user: User) {
-    this.storage.set(this.tokenKey, token);
-    this.storage.set(this.userKey, user);
+    this.accessToken = token;
+    this.userSubject.next(user);
+  }
+
+  updateUser(user: User) {
     this.userSubject.next(user);
   }
 
   clearSession() {
-    this.storage.remove(this.tokenKey);
-    this.storage.remove(this.userKey);
+    this.accessToken = null;
     this.userSubject.next(null);
   }
 }

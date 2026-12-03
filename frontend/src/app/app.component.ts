@@ -13,10 +13,6 @@ export class AppComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    if (this.authState.token) {
-      this.socketService.connect();
-    }
-
     this.authState.user$.subscribe((user) => {
       if (user) {
         this.socketService.connect();

@@ -52,6 +52,7 @@ import { AuthService } from "../../core/services/auth.service";
               <span class="auth-label">Password</span>
               <input class="auth-input" type="password" formControlName="password" placeholder="Enter your password" />
               <span class="auth-help auth-help-error" *ngIf="showError('password', 'required')">Password is required.</span>
+              <a routerLink="/auth/forgot-password" class="auth-help auth-link">Forgot your password?</a>
             </label>
             <div class="form-error" *ngIf="submitError">{{ submitError }}</div>
             <div class="auth-actions">

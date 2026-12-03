@@ -52,7 +52,7 @@ export const summarizeWorkflowDescription = (prompt: string, generatedDescriptio
   return `AI-generated workflow for ${cleanedTopic || "the requested process"}.`;
 };
 
-const buildEmployeeOnboardingWorkflow = (prompt: string) => ({
+const buildEmployeeOnboardingWorkflow = () => ({
   title: "Employee onboarding workflow",
   description: "AI-generated workflow for employee onboarding across documents, access, training, and review milestones.",
   stages: [
@@ -171,7 +171,7 @@ export const buildFallbackWorkflow = (prompt: string) => {
   const normalizedPrompt = prompt.trim().toLowerCase();
 
   if (normalizedPrompt.includes("employee onboarding") || normalizedPrompt.includes("software engineer joining")) {
-    return buildEmployeeOnboardingWorkflow(prompt);
+    return buildEmployeeOnboardingWorkflow();
   }
 
   return {

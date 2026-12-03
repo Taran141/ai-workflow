@@ -1,9 +1,9 @@
 import mongoose from "mongoose";
 import { env } from "./env";
+import { logger } from "./logger";
 
 export const connectDatabase = async () => {
-  console.log("Connecting to MongoDB...");
+  logger.info("Connecting to MongoDB...");
   await mongoose.connect(env.MONGODB_URI);
-  console.log("Connected to MongoDB");
+  logger.info("Connected to MongoDB");
 };
-

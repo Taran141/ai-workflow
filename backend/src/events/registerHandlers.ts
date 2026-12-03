@@ -42,8 +42,9 @@ const getWorkflowAudience = (
     ...extraUserIds
   ]);
 
+// Only email confirmed addresses, so the app never mails someone who did not sign up.
 const canSendEmail = (user: UserDocument, preference: "workflowCreated" | "taskAssigned" | "taskCompleted") =>
-  Boolean(user.email && user.notificationPreferences?.email?.[preference] !== false);
+  Boolean(user.email && user.emailVerified !== false && user.notificationPreferences?.email?.[preference] !== false);
 
 const canSendSms = (user: UserDocument, preference: "taskAssigned" | "workflowStatusUpdated") =>
   Boolean(user.phone && user.notificationPreferences?.sms?.[preference] === true);

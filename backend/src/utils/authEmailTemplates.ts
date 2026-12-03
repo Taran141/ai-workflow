@@ -1,0 +1,41 @@
+import { escapeHtml } from "./text";
+
+interface AuthEmail {
+  subject: string;
+  text: string;
+  html: string;
+}
+
+const layout = (heading: string, intro: string, buttonLabel: string, link: string, footer: string) => `
+  <div style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.6; max-width: 520px;">
+    <h2 style="margin-bottom: 8px;">${escapeHtml(heading)}</h2>
+    <p>${escapeHtml(intro)}</p>
+    <p>
+      <a href="${escapeHtml(link)}" style="display: inline-block; padding: 10px 18px; background: #2563eb; color: #ffffff; border-radius: 6px; text-decoration: none;">
+        ${escapeHtml(buttonLabel)}
+      </a>
+    </p>
+    <p style="color: #4b5563; font-size: 13px;">${escapeHtml(footer)}</p>
+    <p style="color: #6b7280; font-size: 12px; word-break: break-all;">${escapeHtml(link)}</p>
+  </div>
+`;
+
+export const buildPasswordResetEmail = (name: string, link: string, validMinutes: number): AuthEmail => {
+  const intro = `Hi ${name}, we received a request to reset your AI Workflow password.`;
+  const footer = `This link expires in ${validMinutes} minutes and can be used once. If you did not ask for a reset, you can ignore this email.`;
+  return {
+    subject: "Reset your AI Workflow password",
+    text: `${intro}\n\nReset your password: ${link}\n\n${footer}`,
+    html: layout("Reset your password", intro, "Choose a new password", link, footer)
+  };
+};
+
+export const buildEmailVerificationEmail = (name: string, link: string, validHours: number): AuthEmail => {
+  const intro = `Hi ${name}, please confirm this is your email address so we can send you workflow notifications.`;
+  const footer = `This link expires in ${validHours} hours. If you did not create an account, you can ignore this email.`;
+  return {
+    subject: "Confirm your email for AI Workflow",
+    text: `${intro}\n\nConfirm your email: ${link}\n\n${footer}`,
+    html: layout("Confirm your email", intro, "Confirm email", link, footer)
+  };
+};
