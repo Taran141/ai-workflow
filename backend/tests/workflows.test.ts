@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { NotificationModel } from "../src/models/Notification";
 import { TaskModel } from "../src/models/Task";
 import { TaskCommentModel } from "../src/models/TaskComment";
 import { WorkflowModel } from "../src/models/Workflow";
@@ -166,6 +167,46 @@ describe("workflows and tasks", () => {
         .set("Content-Type", "application/json")
         .send("{bad json");
       expect(malformed.status).toBe(400);
+    });
+  });
+
+  describe("automation rules", () => {
+    it("rejects rules the engine cannot run", async () => {
+      const workflowId = await createWorkflow("Bad rules");
+      const res = await server
+        .as(owner.token)
+        .patch(`/workflows/${workflowId}`, { automationRules: [{ trigger: "documents.verified", action: "notify.owner" }] });
+      expect(res.status).toBe(400);
+    });
+
+    it("notifies on stage completion and completes the workflow when every task is done", async () => {
+      const workflowId = await createWorkflow("Automated");
+      const setup = await server.as(owner.token).patch(`/workflows/${workflowId}`, {
+        participants: [member.id],
+        automationRules: [
+          { trigger: "stage.completed", action: "notify.owner" },
+          { trigger: "workflow.tasks_completed", action: "workflow.complete" }
+        ]
+      });
+      expect(setup.status).toBe(200);
+
+      const createTask = async (title: string, stageName: string) =>
+        (await server.as(owner.token).post("/tasks", { title, workflowId, stageName })).body._id as string;
+      const first = await createTask("First", "Todo");
+      const second = await createTask("Second", "Done");
+      await settleEvents();
+
+      expect((await server.as(member.token).patch(`/tasks/${first}`, { status: "done" })).status).toBe(200);
+      await settleEvents();
+
+      const ruleNotes = await NotificationModel.find({ userId: owner.id, type: "SYSTEM", "metadata.workflowId": workflowId });
+      expect(ruleNotes.map((note) => note.message)).toEqual(['All tasks in stage "Todo" are done.']);
+      expect((await WorkflowModel.findById(workflowId))?.status).toBe("active");
+
+      expect((await server.as(member.token).patch(`/tasks/${second}`, { status: "done" })).status).toBe(200);
+      await settleEvents();
+
+      expect((await WorkflowModel.findById(workflowId))?.status).toBe("completed");
     });
   });
 });

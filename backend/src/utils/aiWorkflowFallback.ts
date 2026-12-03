@@ -148,22 +148,8 @@ const buildEmployeeOnboardingWorkflow = () => ({
     }
   ],
   automationRules: [
-    {
-      trigger: "documents.verified",
-      action: "notify.it.to.start.account_setup"
-    },
-    {
-      trigger: "account_setup.completed",
-      action: "schedule.manager_introduction"
-    },
-    {
-      trigger: "training.overdue",
-      action: "remind.employee_and_manager"
-    },
-    {
-      trigger: "probation_review.due",
-      action: "notify.hr_and_manager"
-    }
+    { trigger: "stage.completed", action: "notify.participants" },
+    { trigger: "workflow.tasks_completed", action: "workflow.complete" }
   ]
 });
 
@@ -228,14 +214,8 @@ export const buildFallbackWorkflow = (prompt: string) => {
       }
     ],
     automationRules: [
-      {
-        trigger: "stage.completed",
-        action: "notify.next.assignee"
-      },
-      {
-        trigger: "task.overdue",
-        action: "escalate.to.manager"
-      }
+      { trigger: "stage.completed", action: "notify.owner" },
+      { trigger: "workflow.tasks_completed", action: "workflow.complete" }
     ]
   };
 };

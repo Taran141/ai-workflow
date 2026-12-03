@@ -61,7 +61,7 @@ interface ActivityResponse {
         <div class="panel-heading">
           <div>
             <h3>Automation Rules</h3>
-            <p>These are the AI-suggested follow-up actions tied to process triggers.</p>
+            <p>These run automatically whenever a task in this workflow is completed.</p>
           </div>
         </div>
         <div class="empty-state compact" *ngIf="workflow.automationRules.length === 0">
@@ -69,8 +69,8 @@ interface ActivityResponse {
           <p>No automation rules were defined for this workflow.</p>
         </div>
         <div class="timeline-item" *ngFor="let rule of workflow.automationRules">
-          <strong>{{ rule.trigger }}</strong>
-          <div>{{ rule.action }}</div>
+          <strong>{{ ruleLabels[rule.trigger] ?? rule.trigger }}</strong>
+          <div>{{ ruleLabels[rule.action] ?? rule.action }}</div>
         </div>
       </div>
     </section>
@@ -334,6 +334,15 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
   taskEdits: Record<string, { status: Task["status"]; priority: Task["priority"]; assignedTo: string; stageName: string; deadline: string }> = {};
   savingTaskIds = new Set<string>();
   isCreatingTask = false;
+  // Plain-English names for the rule values the backend can run (see backend/src/constants/automation.ts).
+  readonly ruleLabels: Record<string, string> = {
+    "task.completed": "When any task is completed",
+    "stage.completed": "When every task in a stage is done",
+    "workflow.tasks_completed": "When every task in the workflow is done",
+    "notify.owner": "Notify the workflow owner",
+    "notify.participants": "Notify everyone on the workflow",
+    "workflow.complete": "Mark the workflow as completed"
+  };
 
   readonly taskForm = this.fb.group({
     title: ["", [Validators.required, Validators.minLength(2)]],

@@ -5,6 +5,7 @@ import { TaskRepository } from "../repositories/task.repository";
 import { UserRepository } from "../repositories/user.repository";
 import { WorkflowRepository } from "../repositories/workflow.repository";
 import { ActivityService } from "../services/activity.service";
+import { AutomationService } from "../services/automation.service";
 import { EmailService } from "../services/email.service";
 import { eventBus } from "../services/eventBus.service";
 import { NotificationService } from "../services/notification.service";
@@ -14,6 +15,7 @@ import { buildEmailTemplate, buildSmsTemplate } from "../utils/notificationTempl
 import { unique } from "../utils/text";
 
 const activityService = new ActivityService();
+const automationService = new AutomationService();
 const notificationService = new NotificationService();
 const emailService = new EmailService();
 const smsService = new SmsService();
@@ -545,6 +547,7 @@ export const registerEventHandlers = () => {
 
     socketGateway.emitToWorkflow(String(workflowId), SocketEvents.TASK_UPDATED, { taskId, workflowId, status: "done" });
     await publishActivity(activity, getWorkflowAudience(workflow, [optionalId(assignedTo)]));
+    await automationService.onTaskCompleted({ taskId: String(taskId), workflowId: String(workflowId), actorId: optionalId(actorId) }, eventId);
   });
 
   eventBus.on(DomainEvents.TASK_DELETED, async ({ taskId, workflowId, actorId, title }, { eventId }) => {

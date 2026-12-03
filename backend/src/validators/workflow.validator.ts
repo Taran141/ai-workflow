@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { automationActions, automationTriggers } from "../constants/automation";
 import { objectIdSchema } from "./common.validator";
 
 export const workflowStatuses = ["draft", "active", "completed"] as const;
@@ -17,11 +18,11 @@ const stagesSchema = z
 const automationRulesSchema = z
   .array(
     z.object({
-      trigger: z.string().trim().min(1).max(200),
-      action: z.string().trim().min(1).max(200)
+      trigger: z.enum(automationTriggers),
+      action: z.enum(automationActions)
     })
   )
-  .max(50);
+  .max(20);
 
 const participantsSchema = z.array(objectIdSchema).max(200);
 

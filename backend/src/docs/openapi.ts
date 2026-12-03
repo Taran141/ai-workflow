@@ -2,6 +2,7 @@ import { OpenAPIRegistry, OpenApiGeneratorV3, ResponseConfig, extendZodWithOpenA
 import { Router } from "express";
 import swaggerUi from "swagger-ui-express";
 import { z, ZodTypeAny } from "zod";
+import { automationActions, automationTriggers } from "../constants/automation";
 import { listActivitySchema } from "../validators/activity.validator";
 import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema, verifyEmailSchema } from "../validators/auth.validator";
 import { idParamsSchema } from "../validators/common.validator";
@@ -50,7 +51,7 @@ const Workflow = z
     createdBy: id,
     participants: z.array(id),
     stages: z.array(z.object({ name: z.string(), order: z.number() })),
-    automationRules: z.array(z.object({ trigger: z.string(), action: z.string() })),
+    automationRules: z.array(z.object({ trigger: z.enum(automationTriggers), action: z.enum(automationActions) })),
     ...timestamps
   })
   .openapi("Workflow");

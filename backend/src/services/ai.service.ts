@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { z } from "zod";
 import { env } from "../config/env";
+import { automationActions, automationTriggers } from "../constants/automation";
 import { logger } from "../config/logger";
 import { buildFallbackWorkflow } from "../utils/aiWorkflowFallback";
 
@@ -41,11 +42,13 @@ The response format must be:
   ],
   "automationRules": [
     {
-      "trigger": "string",
-      "action": "string"
+      "trigger": "task.completed | stage.completed | workflow.tasks_completed",
+      "action": "notify.owner | notify.participants | workflow.complete"
     }
   ]
 }
+
+Include 1 to 3 automationRules, using ONLY the trigger and action values listed above.
 `;
 
 // Model output is untrusted: normalise what we can (e.g. "HIGH" -> "high") and reject what we can't.
@@ -59,6 +62,11 @@ const generatedTaskSchema = z.object({
     .number()
     .catch(3)
     .transform((days) => (Number.isFinite(days) ? Math.min(365, Math.max(0, Math.round(days))) : 3))
+});
+
+const automationRuleSchema = z.object({
+  trigger: z.string().trim().toLowerCase().pipe(z.enum(automationTriggers)),
+  action: z.string().trim().toLowerCase().pipe(z.enum(automationActions))
 });
 
 const generatedWorkflowSchema = z
@@ -75,11 +83,12 @@ const generatedWorkflowSchema = z
       )
       .min(1)
       .max(15),
+    // Keep only rules the engine can run; one bad rule must not discard the whole workflow.
     automationRules: z
-      .array(z.object({ trigger: z.string().trim().min(1).max(200), action: z.string().trim().min(1).max(200) }))
-      .max(20)
+      .array(z.unknown())
       .catch([])
       .default([])
+      .transform((rules) => rules.flatMap((rule) => automationRuleSchema.safeParse(rule).data ?? []).slice(0, 20))
   })
   .transform((workflow) => ({
     ...workflow,

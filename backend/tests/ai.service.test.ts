@@ -39,6 +39,20 @@ describe("AiService", () => {
     expect(result.automationRules).toEqual([]);
   });
 
+  it("keeps only automation rules the engine can run", async () => {
+    const result = await withModelResponse(() => ({
+      stages: [{ name: "Only", order: 1, tasks: [] }],
+      automationRules: [
+        { trigger: " Stage.Completed ", action: "notify.owner" },
+        { trigger: "documents.verified", action: "notify.owner" },
+        { trigger: "task.completed", action: "send.fax" },
+        "garbage"
+      ]
+    })).generateWorkflow("anything");
+
+    expect(result.automationRules).toEqual([{ trigger: "stage.completed", action: "notify.owner" }]);
+  });
+
   it("falls back to the template when the output has the wrong shape", async () => {
     const result = await withModelResponse(() => ({ title: "x", stages: [] })).generateWorkflow("Create employee onboarding workflow");
     expect(result.stages.length).toBeGreaterThan(0);
