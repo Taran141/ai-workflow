@@ -1,8 +1,22 @@
 import rateLimit from "express-rate-limit";
+import { RedisReply, RedisStore } from "rate-limit-redis";
+import { redis } from "../config/redis";
+
+// With Redis every server shares the counters; otherwise each server would allow the full limit on its own.
+const sharedStore = (name: string) => {
+  const client = redis;
+  return client
+    ? new RedisStore({
+        prefix: `rate-limit:${name}:`,
+        sendCommand: (command: string, ...args: string[]) => client.call(command, ...args) as Promise<RedisReply>
+      })
+    : undefined;
+};
 
 const tooManyAttempts = { message: "Too many attempts. Please wait a few minutes and try again." };
 
 export const apiRateLimiter = rateLimit({
+  store: sharedStore("api"),
   windowMs: 15 * 60 * 1000,
   max: 300,
   standardHeaders: true,
@@ -14,6 +28,7 @@ export const apiRateLimiter = rateLimit({
  * Successful logins don't count, and other accounts / other IPs are unaffected.
  */
 export const loginRateLimiter = rateLimit({
+  store: sharedStore("login"),
   windowMs: 15 * 60 * 1000,
   max: 10,
   skipSuccessfulRequests: true,
@@ -28,6 +43,7 @@ export const loginRateLimiter = rateLimit({
  * from one IP, so they cannot be used to flood someone's inbox.
  */
 export const emailActionRateLimiter = rateLimit({
+  store: sharedStore("emailAction"),
   windowMs: 60 * 60 * 1000,
   max: 5,
   keyGenerator: (req) => `${req.ip}:${req.user?.userId ?? String(req.body?.email ?? "").trim().toLowerCase()}`,
@@ -38,6 +54,7 @@ export const emailActionRateLimiter = rateLimit({
 
 /** Limits account creation to 20 per hour per IP. */
 export const registerRateLimiter = rateLimit({
+  store: sharedStore("register"),
   windowMs: 60 * 60 * 1000,
   max: 20,
   standardHeaders: true,

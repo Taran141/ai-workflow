@@ -6,6 +6,7 @@ import { createApp } from "./app";
 import { connectDatabase } from "./config/database";
 import { env } from "./config/env";
 import { logger } from "./config/logger";
+import { redis } from "./config/redis";
 import { registerEventHandlers } from "./events/registerHandlers";
 import { eventBus } from "./services/eventBus.service";
 import { createSocketServer } from "./socket";
@@ -47,6 +48,7 @@ const bootstrap = async () => {
       await new Promise<void>((resolve) => io.close(() => resolve()));
       await eventBus.drain(5_000);
       await mongoose.disconnect();
+      await redis?.quit();
       await flushErrorTracking();
       logger.info("Shutdown complete");
       process.exit(0);

@@ -24,6 +24,8 @@ export class SocketService {
     this.socket = io(appConfig.socketUrl || window.location.origin, {
       autoConnect: true,
       reconnection: true,
+      // WebSocket only: HTTP long-polling would need sticky sessions once the backend runs on several servers.
+      transports: ["websocket"],
       // A callback (not a fixed value) so every reconnect sends the current, possibly refreshed, access token.
       auth: (callback) => callback({ token: this.authState.token })
     });

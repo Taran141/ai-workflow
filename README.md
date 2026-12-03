@@ -50,7 +50,7 @@ Services (only the app port is reachable from other machines; the rest are bound
 - App: `http://localhost:4200`
 - Backend (direct, for debugging): `http://localhost:3000/api/health`
 - MongoDB: `mongodb://localhost:27017` (compose uses its own `mongo` container, overriding `MONGODB_URI`)
-- Redis: `redis://localhost:6379` (not used by the app yet)
+- Redis: `redis://localhost:6379` (lets several backend servers share live updates and rate limits; see [Architecture](docs/ARCHITECTURE.md))
 
 ### 3. Run Locally Without Docker
 

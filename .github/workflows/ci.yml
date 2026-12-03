@@ -20,6 +20,12 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # Real Redis for the two-server test (tests/redis.test.ts); every other test runs without it.
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -30,8 +36,10 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      # Tests start their own in-memory MongoDB; no services or secrets are needed.
+      # Tests start their own in-memory MongoDB; only the Redis test uses the service above.
       - run: npm test
+        env:
+          TEST_REDIS_URL: redis://localhost:6379
       - run: npm run build
 
   frontend:

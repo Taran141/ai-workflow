@@ -1,6 +1,9 @@
 import { Server as HttpServer } from "http";
+import { createAdapter } from "@socket.io/redis-adapter";
+import type Redis from "ioredis";
 import { Server } from "socket.io";
 import { env } from "../config/env";
+import { redis } from "../config/redis";
 import { SocketEvents } from "../constants/events";
 import { AccessService } from "../services/access.service";
 import { AuthService } from "../services/auth.service";
@@ -12,12 +15,18 @@ const authService = new AuthService();
 const accessService = new AccessService();
 const notificationService = new NotificationService();
 
-export const createSocketServer = (server: HttpServer) => {
+/** With a Redis client, broadcasts reach sockets connected to every server instance, not just this one. */
+export const createSocketServer = (server: HttpServer, redisClient: Redis | undefined = redis) => {
+  const subscriber = redisClient?.duplicate();
+  // The adapter only unsubscribes on close; the extra subscriber connection is ours to end.
+  if (subscriber) server.on("close", () => void subscriber.quit());
+
   const io = new Server(server, {
     cors: {
       origin: env.FRONTEND_URL,
       credentials: true
-    }
+    },
+    ...(redisClient && subscriber ? { adapter: createAdapter(redisClient, subscriber) } : {})
   });
 
   io.use(async (socket, next) => {

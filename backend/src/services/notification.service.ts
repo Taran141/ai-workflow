@@ -6,7 +6,6 @@ import { AppError } from "../utils/AppError";
 import { isDuplicateKeyError } from "../utils/mongo";
 import { buildPagination } from "../utils/pagination";
 import { socketGateway } from "./socketGateway.service";
-import { unreadCountCache } from "./unreadCountCache.service";
 
 type NotificationChannel = NotificationDocument["channel"];
 type NotificationType = NotificationDocument["type"];
@@ -57,7 +56,7 @@ export class NotificationService {
     }
 
     if (notification.channel === "IN_APP" && !notification.isRead) {
-      const unreadCount = await this.incrementUnreadCount(payload.userId);
+      const unreadCount = await this.notificationRepository.countUnread(payload.userId);
       socketGateway.emitNotificationCreated(payload.userId, { notification, unreadCount });
       socketGateway.emitUnreadCount(payload.userId, unreadCount);
     }
@@ -81,15 +80,9 @@ export class NotificationService {
     return { items, meta: { page: safePage, limit: safeLimit, total } };
   }
 
+  // Counted from the database every time (indexed), so every server reports the same number.
   async getUnreadCount(userId: string) {
-    const cached = unreadCountCache.get(userId);
-    if (typeof cached === "number") {
-      return { unreadCount: cached };
-    }
-
-    const unreadCount = await this.notificationRepository.countUnread(userId);
-    unreadCountCache.set(userId, unreadCount);
-    return { unreadCount };
+    return { unreadCount: await this.notificationRepository.countUnread(userId) };
   }
 
   async markAsRead(notificationId: string, userId: string) {
@@ -103,9 +96,7 @@ export class NotificationService {
       throw new AppError(StatusCodes.NOT_FOUND, "Notification not found");
     }
 
-    const unreadCount = current.isRead
-      ? (await this.getUnreadCount(userId)).unreadCount
-      : await this.decrementUnreadCount(userId);
+    const unreadCount = await this.notificationRepository.countUnread(userId);
 
     socketGateway.emitNotificationRead(userId, { notification, unreadCount });
     socketGateway.emitUnreadCount(userId, unreadCount);
@@ -124,7 +115,7 @@ export class NotificationService {
     }
 
     if (existing.channel === "IN_APP" && !existing.isRead) {
-      const unreadCount = await this.decrementUnreadCount(userId);
+      const unreadCount = await this.notificationRepository.countUnread(userId);
       socketGateway.emitUnreadCount(userId, unreadCount);
     }
 
@@ -140,7 +131,6 @@ export class NotificationService {
 
     await Promise.all(
       affectedUserIds.map(async (userId) => {
-        unreadCountCache.invalidate(userId);
         const { unreadCount } = await this.getUnreadCount(userId);
         socketGateway.emitUnreadCount(userId, unreadCount);
       })
@@ -171,27 +161,5 @@ export class NotificationService {
       failureReason,
       lastAttemptAt: new Date()
     });
-  }
-
-  private async incrementUnreadCount(userId: string) {
-    const cached = unreadCountCache.get(userId);
-    if (typeof cached === "number") {
-      return unreadCountCache.increment(userId);
-    }
-
-    const unreadCount = await this.notificationRepository.countUnread(userId);
-    unreadCountCache.set(userId, unreadCount);
-    return unreadCount;
-  }
-
-  private async decrementUnreadCount(userId: string) {
-    const cached = unreadCountCache.get(userId);
-    if (typeof cached === "number") {
-      return unreadCountCache.decrement(userId);
-    }
-
-    const unreadCount = await this.notificationRepository.countUnread(userId);
-    unreadCountCache.set(userId, unreadCount);
-    return unreadCount;
   }
 }

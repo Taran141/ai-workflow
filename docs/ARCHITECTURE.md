@@ -68,7 +68,19 @@ State is handled with RxJS `BehaviorSubject`s in small store-like services. This
 - Event-driven side effects make background processing and queues easy to extend
 - Mongoose indexes optimize common dashboard/filter queries
 - Cursor-friendly pagination patterns support growth
-- Redis and BullMQ hooks are prepared for future job/offline workloads
+
+## Running Several Backend Servers
+
+The backend can run as several identical servers behind a load balancer when `REDIS_URL` is set:
+
+- Socket.IO uses the Redis adapter, so an update handled by one server reaches browsers connected to any server
+- Rate-limit counters (including login attempts) live in Redis, so limits apply across all servers combined
+- Unread notification counts are read from MongoDB, so every server reports the same number
+- The browser connects over WebSocket only, so the load balancer needs no sticky sessions
+- Without `REDIS_URL` the backend runs as a single server and keeps this state in memory
+
+Known limit: each server replays leftover `pending` events when it starts. If two servers start at the same moment they
+may both replay the same event; side effects are keyed by event id, so this repeats socket pushes but not notifications.
 
 ## Why Sockets
 
@@ -82,7 +94,6 @@ Workflows, approvals, and tasks are collaborative and operationally sensitive. P
 ## Future Scaling
 
 - Move event handling to BullMQ workers for large async workloads
-- Add Redis-backed Socket.IO adapter for horizontal scaling
 - Split workflow/notification services into separate deployables
 - Introduce webhook workers and outbound email services
 - Add multi-tenant isolation and billing boundaries

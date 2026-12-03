@@ -14,12 +14,17 @@ services:
       retries: 10
       start_period: 20s
 
-  # Not used by the app yet; reserved for the planned job queue / multi-instance work.
+  # Shared state for running several backend servers: Socket.IO broadcasts and rate-limit counters.
   redis:
     image: redis:7-alpine
     container_name: ai-workflow-redis
     ports:
       - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   backend:
     build:
@@ -37,6 +42,8 @@ services:
       TRUST_PROXY: "1"
     depends_on:
       mongo:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     ports:
       # Exposed for debugging; the browser reaches the API through the frontend's nginx proxy.

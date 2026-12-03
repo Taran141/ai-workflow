@@ -24,7 +24,7 @@ describe("operations", () => {
     it("reports readiness when the database is connected", async () => {
       const res = await server.as().get("/health/ready");
       expect(res.status).toBe(200);
-      expect(res.body.checks).toEqual({ database: "up", shuttingDown: false });
+      expect(res.body.checks).toEqual({ database: "up", redis: "unused", shuttingDown: false });
     });
 
     it("reports not-ready while shutting down", async () => {
