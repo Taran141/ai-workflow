@@ -1,5 +1,5 @@
 import { Injectable } from "@angular/core";
-import { BehaviorSubject, debounceTime, distinctUntilChanged, switchMap } from "rxjs";
+import { BehaviorSubject, debounceTime, switchMap } from "rxjs";
 import { Workflow } from "../models/workflow.models";
 import { ApiService } from "./api.service";
 import { SocketService } from "./socket.service";
@@ -26,8 +26,8 @@ export class WorkflowStoreService {
   constructor(private readonly api: ApiService, private readonly socket: SocketService) {
     this.querySubject
       .pipe(
+        // No distinctUntilChanged: refresh() repeats the same query on purpose to reload the list.
         debounceTime(300),
-        distinctUntilChanged((previous, current) => JSON.stringify(previous) === JSON.stringify(current)),
         switchMap((query) => {
           this.loadingSubject.next(true);
           return this.api.get<WorkflowListResponse>("/workflows", {
