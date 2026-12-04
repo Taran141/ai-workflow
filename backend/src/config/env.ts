@@ -17,7 +17,10 @@ const envSchema = z.object({
   OPENAI_MODEL: z.string().default("gpt-4o-mini"),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().optional(),
-  FRONTEND_URL: z.string().default("http://localhost:4200"),
+  // The app's public URL (CORS, origin check, links in emails). On Render it defaults to the service's own URL.
+  FRONTEND_URL: z.string().default(process.env.RENDER_EXTERNAL_URL || "http://localhost:4200"),
+  // Folder with the built Angular app. When set, the API also serves the app, so the whole site is one origin.
+  STATIC_DIR: z.string().optional(),
   // Number of reverse proxies (e.g. nginx) in front of the API, so req.ip and rate limiting see the real client.
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
