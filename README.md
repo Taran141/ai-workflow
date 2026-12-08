@@ -114,3 +114,4 @@ cd frontend && npm run lint && npm test
 - [Architecture](docs/ARCHITECTURE.md)
 - [REST and socket API](docs/API.md)
 - [Deploying to Render](docs/DEPLOY.md)
+- [Deploying to EthioDeploy + Netlify](docs/DEPLOY-ETHIODEPLOY.md)

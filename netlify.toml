@@ -1,0 +1,24 @@
+# Netlify hosts the Angular app; the backend runs on EthioDeploy. See docs/DEPLOY-ETHIODEPLOY.md.
+# Backend: https://ai-workflow.ethiodeploy.app (EthioDeploy project "ai-workflow").
+
+[build]
+  base = "frontend"
+  command = "npm run build -- --configuration netlify"
+  publish = "dist/ai-workflow-frontend/browser"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Forward the API so the browser sees one origin: the SameSite=Strict refresh cookie and the backend's origin check
+# both need that. Websockets cannot go through here; the socket connects to the backend directly.
+[[redirects]]
+  from = "/api/*"
+  to = "https://ai-workflow.ethiodeploy.app/api/:splat"
+  status = 200
+  force = true
+
+# Angular routes (deep links, page refresh) are served by index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

@@ -25,6 +25,16 @@
               "styles": { "minify": true, "inlineCritical": false },
               "fonts": true
             }
+          },
+          "configurations": {
+            "netlify": {
+              "fileReplacements": [
+                {
+                  "replace": "src/app/core/config/app-config.ts",
+                  "with": "src/app/core/config/app-config.netlify.ts"
+                }
+              ]
+            }
           }
         },
         "serve": {

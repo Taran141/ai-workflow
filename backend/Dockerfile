@@ -8,6 +8,8 @@ RUN npm run build
 
 FROM node:22-alpine
 ENV NODE_ENV=production
+# Free hosting plans give 256 MB: cap the JS heap below that so Node collects garbage before the container is killed.
+ENV NODE_OPTIONS=--max-old-space-size=160
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
