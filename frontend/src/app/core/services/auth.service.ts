@@ -23,6 +23,17 @@ export class AuthService {
     );
   }
 
+  /** Emails a 6-digit sign-in code (the server answers the same way for unknown emails). */
+  requestLoginCode(email: string) {
+    return this.api.post<MessageResponse>("/auth/login-code", { email });
+  }
+
+  loginWithCode(payload: { email: string; code: string }) {
+    return this.api.post<AuthResponse>("/auth/login-code/verify", payload).pipe(
+      tap((response) => this.authState.setSession(response.token, response.user))
+    );
+  }
+
   register(payload: { name: string; email: string; password: string; phone?: string }) {
     return this.api.post<AuthResponse>("/auth/register", payload).pipe(
       tap((response) => this.authState.setSession(response.token, response.user))

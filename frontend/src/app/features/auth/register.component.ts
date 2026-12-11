@@ -59,8 +59,8 @@ import { AuthService } from "../../core/services/auth.service";
             <label class="auth-field" [class.has-error]="showError('phone', 'pattern')">
               <span class="auth-label">Phone Number</span>
               <input class="auth-input" type="tel" formControlName="phone" placeholder="+91 9876543210" />
-              <span class="auth-help">Optional, but needed if you want SMS notifications.</span>
-              <span class="auth-help auth-help-error" *ngIf="showError('phone', 'pattern')">Enter a valid phone number.</span>
+              <span class="auth-help">Optional, but needed if you want SMS notifications. Include the country code.</span>
+              <span class="auth-help auth-help-error" *ngIf="showError('phone', 'pattern')">Enter the number with its country code, e.g. +91 9876543210.</span>
             </label>
 
             <label class="auth-field" [class.has-error]="showError('password', 'required') || showError('password', 'minlength') || showError('password', 'pattern')">
@@ -90,7 +90,8 @@ import { AuthService } from "../../core/services/auth.service";
 })
 export class RegisterComponent {
   private static readonly passwordPattern = /^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9]).+$/;
-  private static readonly phonePattern = /^[0-9+\-\s()]{10,20}$/;
+  // Must start with + and the country code; the server stores it without spaces or dashes.
+  private static readonly phonePattern = /^\+[1-9][0-9\s\-()]{7,20}$/;
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);

@@ -7,7 +7,7 @@ import { AuthStateService } from "../services/auth-state.service";
 import { SessionService } from "../services/session.service";
 
 /** Endpoints where a 401 means "wrong credentials / invalid link", not "access token expired". */
-const NO_REFRESH_ENDPOINTS = /\/auth\/(login|register|refresh|logout|forgot-password|reset-password|verify-email)$/;
+const NO_REFRESH_ENDPOINTS = /\/auth\/(login|login-code\/verify|register|refresh|logout|forgot-password|reset-password|verify-email)$/;
 
 /**
  * Adds the access token to API calls. When a call fails with 401 because the token expired, it refreshes the

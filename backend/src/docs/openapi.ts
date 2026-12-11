@@ -4,7 +4,15 @@ import swaggerUi from "swagger-ui-express";
 import { z, ZodTypeAny } from "zod";
 import { automationActions, automationTriggers } from "../constants/automation";
 import { listActivitySchema } from "../validators/activity.validator";
-import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema, verifyEmailSchema } from "../validators/auth.validator";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  requestLoginCodeSchema,
+  resetPasswordSchema,
+  verifyEmailSchema,
+  verifyLoginCodeSchema
+} from "../validators/auth.validator";
 import { idParamsSchema } from "../validators/common.validator";
 import { listNotificationSchema } from "../validators/notification.validator";
 import { createTaskCommentSchema, createTaskSchema, listTaskSchema, updateTaskSchema } from "../validators/task.validator";
@@ -154,6 +162,17 @@ export const buildOpenApiDocument = () => {
     isPublic: true,
     body: loginSchema.shape.body,
     responses: { 200: json(AuthResponse, "Logged in"), 401: json(ErrorResponse, "Invalid credentials"), 429: json(ErrorResponse, "Too many failed attempts") }
+  });
+
+  route("post", "/auth/login-code", "Auth", "Email a 6-digit sign-in code (same response whether or not the email exists)", {
+    isPublic: true,
+    body: requestLoginCodeSchema.shape.body,
+    responses: { 200: json(z.object({ message: z.string() }), "Done"), 400: errors[400], 429: json(ErrorResponse, "Too many requests") }
+  });
+  route("post", "/auth/login-code/verify", "Auth", "Log in with the emailed code (5 tries per code)", {
+    isPublic: true,
+    body: verifyLoginCodeSchema.shape.body,
+    responses: { 200: json(AuthResponse, "Logged in"), 401: json(ErrorResponse, "Invalid or expired code"), 429: json(ErrorResponse, "Too many failed attempts") }
   });
 
   const cookieNote = "Uses the httpOnly refresh_token cookie set by login/register (path /api/auth), not a bearer token.";

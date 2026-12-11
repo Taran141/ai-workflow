@@ -39,3 +39,20 @@ export const buildEmailVerificationEmail = (name: string, link: string, validHou
     html: layout("Confirm your email", intro, "Confirm email", link, footer)
   };
 };
+
+export const buildLoginCodeEmail = (name: string, code: string, validMinutes: number): AuthEmail => {
+  const intro = `Hi ${name}, use this code to sign in to AI Workflow.`;
+  const footer = `The code expires in ${validMinutes} minutes and can be used once. If you did not try to sign in, you can ignore this email; your password is unchanged.`;
+  return {
+    subject: `${code} is your AI Workflow sign-in code`,
+    text: `${intro}\n\nYour code: ${code}\n\n${footer}`,
+    html: `
+  <div style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.6; max-width: 520px;">
+    <h2 style="margin-bottom: 8px;">Your sign-in code</h2>
+    <p>${escapeHtml(intro)}</p>
+    <p style="font-size: 28px; font-weight: bold; letter-spacing: 6px;">${escapeHtml(code)}</p>
+    <p style="color: #4b5563; font-size: 13px;">${escapeHtml(footer)}</p>
+  </div>
+`
+  };
+};

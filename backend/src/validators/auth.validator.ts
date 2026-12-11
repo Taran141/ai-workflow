@@ -15,10 +15,11 @@ export const registerSchema = z.object({
   body: z.object({
     name: z.string().trim().min(2).max(100),
     email: emailSchema,
+    // Stored in E.164 (+919876543210), the format SMS providers require.
     phone: z
       .string()
-      .trim()
-      .regex(/^[0-9+\-\s()]{10,20}$/, "Enter a valid phone number")
+      .transform((value) => value.replace(/[\s\-()]/g, ""))
+      .pipe(z.string().regex(/^\+[1-9][0-9]{7,14}$/, "Enter the phone number with its country code, e.g. +91 9876543210"))
       .optional(),
     password: newPasswordSchema
   })
@@ -47,5 +48,18 @@ export const resetPasswordSchema = z.object({
 export const verifyEmailSchema = z.object({
   body: z.object({
     token: emailedTokenSchema
+  })
+});
+
+export const requestLoginCodeSchema = z.object({
+  body: z.object({
+    email: emailSchema
+  })
+});
+
+export const verifyLoginCodeSchema = z.object({
+  body: z.object({
+    email: emailSchema,
+    code: z.string().trim().regex(/^[0-9]{6}$/, "Enter the 6-digit code")
   })
 });

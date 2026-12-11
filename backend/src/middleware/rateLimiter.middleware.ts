@@ -39,7 +39,21 @@ export const loginRateLimiter = rateLimit({
 });
 
 /**
- * Limits actions that send email (password reset, resend verification) to 5 per hour for one address or user
+ * Stops one IP from guessing passwords across many accounts (the limiter above counts per account):
+ * 50 failed logins per 15 minutes per IP.
+ */
+export const loginIpRateLimiter = rateLimit({
+  store: sharedStore("loginIp"),
+  windowMs: 15 * 60 * 1000,
+  max: 50,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: tooManyAttempts
+});
+
+/**
+ * Limits actions that send email (password reset, resend verification, sign-in codes) to 5 per hour for one address or user
  * from one IP, so they cannot be used to flood someone's inbox.
  */
 export const emailActionRateLimiter = rateLimit({

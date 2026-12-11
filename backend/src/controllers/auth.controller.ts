@@ -43,6 +43,15 @@ export class AuthController {
     sendSession(res, StatusCodes.OK, await authService.login(req.body, sessionContext(req)));
   }
 
+  async requestLoginCode(req: Request, res: Response) {
+    await authService.requestLoginCode(req.body.email);
+    res.status(StatusCodes.OK).json({ message: "If an account exists for that email, a sign-in code has been sent." });
+  }
+
+  async loginWithCode(req: Request, res: Response) {
+    sendSession(res, StatusCodes.OK, await authService.loginWithCode(req.body, sessionContext(req)));
+  }
+
   async refresh(req: Request, res: Response) {
     const refreshToken = readRefreshCookie(req);
     if (!refreshToken) {

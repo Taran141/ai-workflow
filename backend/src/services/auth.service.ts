@@ -1,3 +1,5 @@
+import bcrypt from "bcryptjs";
+import { randomInt } from "crypto";
 import { StatusCodes } from "http-status-codes";
 import { env } from "../config/env";
 import { logger } from "../config/logger";
@@ -6,7 +8,7 @@ import { UserTokenPurpose } from "../models/UserToken";
 import { UserRepository } from "../repositories/user.repository";
 import { UserTokenRepository } from "../repositories/userToken.repository";
 import { AppError } from "../utils/AppError";
-import { buildEmailVerificationEmail, buildPasswordResetEmail } from "../utils/authEmailTemplates";
+import { buildEmailVerificationEmail, buildLoginCodeEmail, buildPasswordResetEmail } from "../utils/authEmailTemplates";
 import { generateSecureToken, hashToken } from "../utils/secureToken";
 import { EmailService } from "./email.service";
 import { SessionContext, SessionService } from "./session.service";
@@ -14,6 +16,10 @@ import { TokenService } from "./token.service";
 
 const PASSWORD_RESET_MINUTES = 30;
 const EMAIL_VERIFICATION_HOURS = 24;
+const LOGIN_CODE_MINUTES = 10;
+const LOGIN_CODE_MAX_ATTEMPTS = 5;
+// Compared against when the email is unknown, so a failed login takes as long whether or not the account exists.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync("not-a-real-password", 10);
 
 type SessionUser = { _id: { toString(): string }; email: string; role: Role };
 
@@ -50,8 +56,50 @@ export class AuthService {
 
   async login(payload: { email: string; password: string }, context: SessionContext = {}) {
     const user = await this.userRepository.findByEmail(payload.email);
-    if (!user || !(await user.comparePassword(payload.password))) {
+    if (!user) {
+      await bcrypt.compare(payload.password, DUMMY_PASSWORD_HASH);
       throw new AppError(StatusCodes.UNAUTHORIZED, "Invalid credentials");
+    }
+    if (!(await user.comparePassword(payload.password))) {
+      throw new AppError(StatusCodes.UNAUTHORIZED, "Invalid credentials");
+    }
+
+    return { user, ...(await this.startSession(user, context)) };
+  }
+
+  /** Emails a 6-digit sign-in code. Always resolves the same way, so the response does not reveal which emails have accounts. */
+  async requestLoginCode(email: string) {
+    const user = await this.userRepository.findByEmail(email);
+    if (!user) {
+      return;
+    }
+
+    const userId = user._id.toString();
+    const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+    await this.userTokens.deleteUnused(userId, "login_otp");
+    // The user id is part of the hash so two users holding the same code never collide on the unique index.
+    await this.userTokens.create({
+      userId,
+      purpose: "login_otp",
+      tokenHash: hashToken(`${userId}:${code}`),
+      expiresAt: new Date(Date.now() + LOGIN_CODE_MINUTES * 60 * 1000)
+    });
+    await this.deliverAuthEmail(user.email, buildLoginCodeEmail(user.name, code, LOGIN_CODE_MINUTES), code);
+  }
+
+  /** Signs in with an emailed code. Each code allows a few wrong guesses, then a new one must be requested. */
+  async loginWithCode(payload: { email: string; code: string }, context: SessionContext = {}) {
+    const invalid = new AppError(StatusCodes.UNAUTHORIZED, "This code is invalid or has expired");
+    const user = await this.userRepository.findByEmail(payload.email);
+    if (!user) {
+      throw invalid;
+    }
+
+    const userId = user._id.toString();
+    const record = await this.userTokens.takeAttempt(userId, "login_otp", LOGIN_CODE_MAX_ATTEMPTS);
+    const tokenHash = hashToken(`${userId}:${payload.code}`);
+    if (!record || record.tokenHash !== tokenHash || !(await this.userTokens.consume(tokenHash, "login_otp"))) {
+      throw invalid;
     }
 
     return { user, ...(await this.startSession(user, context)) };
@@ -177,6 +225,7 @@ export class AuthService {
 
   /** Sends an auth email. Failures are logged, not thrown, so they never block sign-up or reveal anything. */
   private async deliverAuthEmail(to: string, email: { subject: string; text: string; html: string }, link: string) {
+    // `link` is printed in development when SMTP is not configured (for sign-in codes it is the code itself).
     try {
       const result = await this.emailService.send({ to, ...email });
       if (result.skipped && env.NODE_ENV !== "production") {

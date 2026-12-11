@@ -2,22 +2,39 @@ import { Router } from "express";
 import { AuthController } from "../controllers/auth.controller";
 import { asyncHandler } from "../middleware/asyncHandler.middleware";
 import { authenticate } from "../middleware/auth.middleware";
-import { emailActionRateLimiter, loginRateLimiter, registerRateLimiter } from "../middleware/rateLimiter.middleware";
+import { emailActionRateLimiter, loginIpRateLimiter, loginRateLimiter, registerRateLimiter } from "../middleware/rateLimiter.middleware";
 import { requireSameOrigin } from "../middleware/sameOrigin.middleware";
 import { validate } from "../middleware/validation.middleware";
 import {
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
+  requestLoginCodeSchema,
   resetPasswordSchema,
-  verifyEmailSchema
+  verifyEmailSchema,
+  verifyLoginCodeSchema
 } from "../validators/auth.validator";
 
 const router = Router();
 const controller = new AuthController();
 
 router.post("/register", registerRateLimiter, validate(registerSchema), asyncHandler((req, res) => controller.register(req, res)));
-router.post("/login", loginRateLimiter, validate(loginSchema), asyncHandler((req, res) => controller.login(req, res)));
+router.post("/login", loginIpRateLimiter, loginRateLimiter, validate(loginSchema), asyncHandler((req, res) => controller.login(req, res)));
+
+// Passwordless sign-in with a code sent by email.
+router.post(
+  "/login-code",
+  emailActionRateLimiter,
+  validate(requestLoginCodeSchema),
+  asyncHandler((req, res) => controller.requestLoginCode(req, res))
+);
+router.post(
+  "/login-code/verify",
+  loginIpRateLimiter,
+  loginRateLimiter,
+  validate(verifyLoginCodeSchema),
+  asyncHandler((req, res) => controller.loginWithCode(req, res))
+);
 
 // Authenticated by the refresh cookie rather than a bearer token.
 router.post("/refresh", requireSameOrigin, asyncHandler((req, res) => controller.refresh(req, res)));

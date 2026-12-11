@@ -14,6 +14,18 @@ export class UserTokenRepository {
     );
   }
 
+  /**
+   * Counts one attempt against the user's current code and returns it; null once it is used, expired or out of
+   * attempts. Counting before comparing means parallel guesses cannot exceed the limit.
+   */
+  takeAttempt(userId: string, purpose: UserTokenPurpose, maxAttempts: number) {
+    return UserTokenModel.findOneAndUpdate(
+      { userId, purpose, usedAt: { $exists: false }, expiresAt: { $gt: new Date() }, attempts: { $lt: maxAttempts } },
+      { $inc: { attempts: 1 } },
+      { new: true }
+    );
+  }
+
   /** Invalidates earlier unused tokens so only the most recent link works. */
   deleteUnused(userId: string, purpose: UserTokenPurpose) {
     return UserTokenModel.deleteMany({ userId, purpose, usedAt: { $exists: false } });

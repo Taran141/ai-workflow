@@ -212,4 +212,61 @@ describe("sessions, password reset and email verification", () => {
       expect(await emailNotifications()).toBe(1);
     });
   });
+
+  describe("sign-in codes", () => {
+    const codeFrom = (to: string) => /Your code: (\d{6})/.exec(lastEmailTo(to)?.text ?? "")?.[1];
+    const verify = (email: string, code: string) => server.as().post("/auth/login-code/verify", { email, code });
+
+    beforeAll(async () => {
+      await server.register("Otto");
+    });
+
+    it("gives the same answer for unknown emails and sends nothing", async () => {
+      const unknown = await server.as().post("/auth/login-code", { email: "nobody@example.com" });
+      expect(unknown.status).toBe(200);
+      expect(sentEmails).toHaveLength(0);
+
+      const known = await server.as().post("/auth/login-code", { email: "otto@example.com" });
+      expect(known.body).toEqual(unknown.body);
+      expect(codeFrom("otto@example.com")).toMatch(/^\d{6}$/);
+    });
+
+    it("signs in with the code, once", async () => {
+      await server.as().post("/auth/login-code", { email: "otto@example.com" });
+      const code = codeFrom("otto@example.com")!;
+
+      const res = await verify("OTTO@example.com", code);
+      expect(res.status).toBe(200);
+      expect(res.body.user).toMatchObject({ email: "otto@example.com" });
+      expect(refreshCookieValue(res)).toBeTruthy();
+
+      expect((await verify("otto@example.com", code)).status).toBe(401);
+    });
+
+    it("only accepts the most recent code", async () => {
+      await server.as().post("/auth/login-code", { email: "otto@example.com" });
+      const first = codeFrom("otto@example.com")!;
+      await server.as().post("/auth/login-code", { email: "otto@example.com" });
+      const second = codeFrom("otto@example.com")!;
+      if (first !== second) {
+        expect((await verify("otto@example.com", first)).status).toBe(401);
+      }
+      expect((await verify("otto@example.com", second)).status).toBe(200);
+    });
+
+    it("stops working after 5 wrong guesses", async () => {
+      await server.as().post("/auth/login-code", { email: "otto@example.com" });
+      const code = codeFrom("otto@example.com")!;
+      const wrong = code === "000000" ? "111111" : "000000";
+      for (let i = 0; i < 5; i += 1) {
+        expect((await verify("otto@example.com", wrong)).status).toBe(401);
+      }
+      expect((await verify("otto@example.com", code)).status).toBe(401);
+    });
+
+    it("rejects codes for unknown accounts and malformed codes", async () => {
+      expect((await verify("nobody@example.com", "123456")).status).toBe(401);
+      expect((await verify("otto@example.com", "12ab")).status).toBe(400);
+    });
+  });
 });

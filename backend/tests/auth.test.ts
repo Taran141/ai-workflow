@@ -51,6 +51,20 @@ describe("auth", () => {
     expect(res.status).toBe(400);
   });
 
+  it("stores phone numbers in E.164 and requires a country code", async () => {
+    const erin = await server.register("Erin", { phone: "+91 98765-43210" });
+    const me = await server.as(erin.token).get("/auth/me");
+    expect(me.body.phone).toBe("+919876543210");
+
+    const res = await server.as().post("/auth/register", {
+      name: "Frank",
+      email: "frank@example.com",
+      password: "Password123",
+      phone: "9876543210"
+    });
+    expect(res.status).toBe(400);
+  });
+
   it("rejects missing and invalid tokens", async () => {
     expect((await server.as().get("/workflows")).status).toBe(401);
     expect((await server.as("not-a-jwt").get("/workflows")).status).toBe(401);
