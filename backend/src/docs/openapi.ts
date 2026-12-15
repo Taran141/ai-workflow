@@ -13,7 +13,8 @@ import {
   verifyEmailSchema,
   verifyLoginCodeSchema
 } from "../validators/auth.validator";
-import { idParamsSchema } from "../validators/common.validator";
+import { idParamsSchema, paginatedQuerySchema } from "../validators/common.validator";
+import { createMeetingSchema } from "../validators/meeting.validator";
 import { listNotificationSchema } from "../validators/notification.validator";
 import { createTaskCommentSchema, createTaskSchema, listTaskSchema, updateTaskSchema } from "../validators/task.validator";
 import { updateUserRoleSchema } from "../validators/user.validator";
@@ -94,6 +95,19 @@ const Notification = z
     ...timestamps
   })
   .openapi("Notification");
+const Meeting = z
+  .object({
+    _id: id,
+    title: z.string(),
+    description: z.string().optional(),
+    startsAt: z.string().datetime(),
+    durationMinutes: z.number(),
+    createdBy: id,
+    attendees: z.array(id),
+    joinUrl: z.string().url(),
+    ...timestamps
+  })
+  .openapi("Meeting");
 const Activity = z
   .object({ _id: id, actorId: id.optional(), action: z.string(), entityType: z.string(), entityId: z.string(), metadata: z.record(z.unknown()).optional(), ...timestamps })
   .openapi("Activity");
@@ -256,6 +270,19 @@ export const buildOpenApiDocument = () => {
     params: idParams,
     body: createTaskCommentSchema.shape.body,
     responses: { 201: json(TaskComment, "Created"), 400: errors[400], 401: errors[401], 404: errors[404] }
+  });
+
+  route("get", "/meetings", "Meetings", "Meetings you organize or are invited to (admins: all) that may not have ended, soonest first", {
+    query: paginatedQuerySchema.shape.query,
+    responses: { 200: json(page(Meeting), "Meetings"), 400: errors[400], 401: errors[401] }
+  });
+  route("post", "/meetings", "Meetings", "Schedule a meeting with a video room; attendees get a notification", {
+    body: createMeetingSchema.shape.body,
+    responses: { 201: json(Meeting, "Created"), 400: errors[400], 401: errors[401] }
+  });
+  route("delete", "/meetings/{id}", "Meetings", "Cancel a meeting (organizer or admin); attendees are notified", {
+    params: idParams,
+    responses: { 204: noContent, ...errors }
   });
 
   route("get", "/notifications", "Notifications", "List your notifications", {

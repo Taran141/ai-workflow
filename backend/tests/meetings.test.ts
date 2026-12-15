@@ -1,0 +1,62 @@
+import { TestServer, TestUser, settleEvents, startTestServer } from "./helpers/testServer";
+
+describe("meetings", () => {
+  let server: TestServer;
+  let alice: TestUser; // admin (first account)
+  let bob: TestUser; // organizer
+  let carol: TestUser; // invited
+  let dave: TestUser; // outsider
+
+  const inAnHour = () => new Date(Date.now() + 60 * 60_000).toISOString();
+
+  beforeAll(async () => {
+    server = await startTestServer();
+    alice = await server.register("Alice");
+    bob = await server.register("Bob");
+    carol = await server.register("Carol");
+    dave = await server.register("Dave");
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it("schedules a meeting with a private video room and notifies attendees", async () => {
+    const res = await server.as(bob.token).post("/meetings", { title: "Kickoff", startsAt: inAnHour(), attendees: [carol.id, bob.id] });
+    expect(res.status).toBe(201);
+    expect(res.body.joinUrl).toMatch(/^https:\/\/meet\.jit\.si\/WorkflowMeeting-[0-9a-f]{24}$/);
+    expect(res.body.durationMinutes).toBe(30);
+    expect(res.body.attendees).toEqual([carol.id]); // the organizer is not their own attendee
+
+    await settleEvents();
+    const inbox = await server.as(carol.token).get("/notifications");
+    expect(inbox.body.items.map((item: { title: string }) => item.title)).toContain("Meeting scheduled: Kickoff");
+  });
+
+  it("shows a meeting only to its organizer, attendees and admins", async () => {
+    const created = await server.as(bob.token).post("/meetings", { title: "Private sync", startsAt: inAnHour(), attendees: [carol.id] });
+    const titles = async (user: TestUser) =>
+      (await server.as(user.token).get("/meetings")).body.items.map((item: { title: string }) => item.title);
+
+    expect(await titles(bob)).toContain("Private sync");
+    expect(await titles(carol)).toContain("Private sync");
+    expect(await titles(alice)).toContain("Private sync");
+    expect(await titles(dave)).not.toContain("Private sync");
+
+    expect((await server.as(dave.token).delete(`/meetings/${created.body._id}`)).status).toBe(404);
+    expect((await server.as(carol.token).delete(`/meetings/${created.body._id}`)).status).toBe(403);
+    expect((await server.as(bob.token).delete(`/meetings/${created.body._id}`)).status).toBe(204);
+    expect(await titles(bob)).not.toContain("Private sync");
+
+    await settleEvents();
+    const inbox = await server.as(carol.token).get("/notifications");
+    expect(inbox.body.items.map((item: { title: string }) => item.title)).toContain("Meeting cancelled: Private sync");
+  });
+
+  it("rejects past start times and unknown attendees", async () => {
+    const past = await server.as(bob.token).post("/meetings", { title: "Too late", startsAt: "2020-01-01T10:00:00Z" });
+    expect(past.status).toBe(400);
+    const ghost = await server.as(bob.token).post("/meetings", { title: "Ghost", startsAt: inAnHour(), attendees: ["6650f1c2a1b2c3d4e5f60718"] });
+    expect(ghost.status).toBe(400);
+  });
+});

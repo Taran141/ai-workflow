@@ -23,7 +23,7 @@ const workflowRepository = new WorkflowRepository();
 const taskRepository = new TaskRepository();
 const userRepository = new UserRepository();
 
-type NotificationType = "WORKFLOW_CREATED" | "AI_WORKFLOW_GENERATED" | "WORKFLOW_STATUS_UPDATED" | "TASK_ASSIGNED" | "TASK_COMPLETED";
+type NotificationType = "WORKFLOW_CREATED" | "AI_WORKFLOW_GENERATED" | "WORKFLOW_STATUS_UPDATED" | "TASK_ASSIGNED" | "TASK_COMPLETED" | "SYSTEM";
 
 type ActivityActorSnapshot = {
   actorId?: string;
@@ -572,5 +572,30 @@ export const registerEventHandlers = () => {
 
     socketGateway.emitToWorkflow(String(workflowId), SocketEvents.TASK_UPDATED, { taskId, workflowId, deleted: true });
     await publishActivity(activity, getWorkflowAudience(workflow));
+  });
+
+  eventBus.on(DomainEvents.MEETING_SCHEDULED, async ({ meetingId, actorId, title, startsAt, attendees }, { eventId }) => {
+    const actorName = (await getActorSnapshot(optionalId(actorId))).actorName ?? "A teammate";
+    await fanOutNotification({
+      recipients: await getUsers(attendees as string[]),
+      title: `Meeting scheduled: ${String(title)}`,
+      // No time here: the server does not know each reader's time zone, the Meetings page shows it in theirs.
+      message: `${actorName} invited you to "${String(title)}". Open Meetings to see the time and join.`,
+      type: "SYSTEM",
+      metadata: { meetingId, startsAt },
+      dedupeKey: `${eventId}:attendees`
+    });
+  });
+
+  eventBus.on(DomainEvents.MEETING_CANCELLED, async ({ meetingId, actorId, title, startsAt, attendees }, { eventId }) => {
+    const actorName = (await getActorSnapshot(optionalId(actorId))).actorName ?? "A teammate";
+    await fanOutNotification({
+      recipients: await getUsers((attendees as string[]).filter((userId) => userId !== optionalId(actorId))),
+      title: `Meeting cancelled: ${String(title)}`,
+      message: `${actorName} cancelled "${String(title)}".`,
+      type: "SYSTEM",
+      metadata: { meetingId, startsAt },
+      dedupeKey: `${eventId}:attendees`
+    });
   });
 };

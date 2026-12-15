@@ -32,6 +32,10 @@ import { AuthStateService } from "../../core/services/auth-state.service";
             <mat-icon>account_tree</mat-icon>
             <span>Workflow Builder</span>
           </a>
+          <a routerLink="/meetings" routerLinkActive="active" class="nav-link">
+            <mat-icon>videocam</mat-icon>
+            <span>Meetings</span>
+          </a>
           <a routerLink="/notifications" routerLinkActive="active" class="nav-link">
             <mat-icon>notifications</mat-icon>
             <span>Notifications</span>

@@ -22,6 +22,10 @@ const routes: Routes = [
         loadChildren: () => import("./features/workflows/workflows.module").then((m) => m.WorkflowsModule)
       },
       {
+        path: "meetings",
+        loadChildren: () => import("./features/meetings/meetings.module").then((m) => m.MeetingsModule)
+      },
+      {
         path: "notifications",
         loadChildren: () => import("./features/notifications/notifications.module").then((m) => m.NotificationsModule)
       },

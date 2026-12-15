@@ -78,3 +78,14 @@ export interface ActivityItem {
   };
   createdAt: string;
 }
+
+export interface Meeting {
+  _id: string;
+  title: string;
+  description?: string;
+  startsAt: string;
+  durationMinutes: number;
+  createdBy: string;
+  attendees: string[];
+  joinUrl: string;
+}
