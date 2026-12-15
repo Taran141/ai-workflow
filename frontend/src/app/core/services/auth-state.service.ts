@@ -3,6 +3,8 @@ import { BehaviorSubject } from "rxjs";
 import { User } from "../models/auth.models";
 
 const LEGACY_STORAGE_KEYS = ["ai-workflow-token", "ai-workflow-user"];
+// Not a secret: only says this browser had a session, so startup can skip the refresh call for everyone else.
+const SIGNED_IN_HINT_KEY = "ai-workflow-signed-in";
 
 /**
  * The signed-in user and their short-lived access token, kept in memory only so an XSS bug cannot read the
@@ -31,9 +33,19 @@ export class AuthStateService {
     return this.userSubject.value;
   }
 
+  /** True when this browser signed in before and has not signed out since. */
+  get hadSession() {
+    try {
+      return localStorage.getItem(SIGNED_IN_HINT_KEY) === "1";
+    } catch {
+      return true; // Storage blocked: we cannot tell, so try the refresh cookie.
+    }
+  }
+
   setSession(token: string, user: User) {
     this.accessToken = token;
     this.userSubject.next(user);
+    this.setHint(true);
   }
 
   updateUser(user: User) {
@@ -43,5 +55,15 @@ export class AuthStateService {
   clearSession() {
     this.accessToken = null;
     this.userSubject.next(null);
+    this.setHint(false);
+  }
+
+  private setHint(signedIn: boolean) {
+    try {
+      if (signedIn) localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
+      else localStorage.removeItem(SIGNED_IN_HINT_KEY);
+    } catch {
+      // Storage blocked: restore() then always tries the refresh cookie.
+    }
   }
 }

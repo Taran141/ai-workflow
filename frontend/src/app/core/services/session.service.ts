@@ -1,9 +1,12 @@
 import { HttpBackend, HttpClient } from "@angular/common/http";
 import { Injectable, inject } from "@angular/core";
-import { Observable, finalize, firstValueFrom, shareReplay, tap } from "rxjs";
+import { Observable, finalize, firstValueFrom, shareReplay, tap, timeout } from "rxjs";
 import { appConfig } from "../config/app-config";
 import { AuthResponse } from "../models/auth.models";
 import { AuthStateService } from "./auth-state.service";
+
+/** The first page waits for restore(), so a slow or sleeping backend must not hold it up for long. */
+const RESTORE_TIMEOUT_MS = 5000;
 
 /**
  * Exchanges the httpOnly refresh cookie for a fresh access token.
@@ -29,9 +32,13 @@ export class SessionService {
     return this.refreshInFlight$;
   }
 
-  /** Runs once at startup: signs the user back in if their refresh cookie is still valid. Never rejects. */
+  /**
+   * Runs once at startup: signs the user back in if their refresh cookie is still valid. Never rejects.
+   * Skipped when this browser never signed in; gives up after RESTORE_TIMEOUT_MS (the user then sees the login page).
+   */
   restore(): Promise<void> {
-    return firstValueFrom(this.refresh()).then(
+    if (!this.authState.hadSession) return Promise.resolve();
+    return firstValueFrom(this.refresh().pipe(timeout(RESTORE_TIMEOUT_MS))).then(
       () => undefined,
       () => undefined
     );
