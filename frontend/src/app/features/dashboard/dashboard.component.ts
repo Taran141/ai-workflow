@@ -21,16 +21,16 @@ import { WorkflowStoreService } from "../../core/services/workflow-store.service
         <h2>{{ (workflows$ | async)?.length || 0 }}</h2>
         <p>Workspaces currently visible to your account.</p>
       </div>
-      <div class="surface-card metric-card">
+      <a routerLink="/notifications" class="surface-card metric-card metric-card-link">
         <div class="metric-label">Unread notifications</div>
         <h2>{{ unreadCount$ | async }}</h2>
         <p>Fresh updates waiting for review or acknowledgement.</p>
-      </div>
-      <div class="surface-card metric-card">
+      </a>
+      <a routerLink="/activity" class="surface-card metric-card metric-card-link">
         <div class="metric-label">Live activity events</div>
         <h2>{{ (activities$ | async)?.length || 0 }}</h2>
         <p>Recent workflow and task activity captured in the log.</p>
-      </div>
+      </a>
     </section>
 
     <section class="two-col-layout dashboard-layout">
@@ -53,7 +53,7 @@ import { WorkflowStoreService } from "../../core/services/workflow-store.service
               <strong>{{ workflow.title }}</strong>
               <div>{{ workflow.description || 'AI-generated operational workflow' }}</div>
             </div>
-            <div class="status-pill">{{ workflow.status }}</div>
+            <div class="status-pill" [attr.data-status]="workflow.status">{{ workflow.status }}</div>
           </a>
         </ng-container>
         <ng-template #loadingState>

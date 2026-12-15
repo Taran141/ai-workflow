@@ -26,7 +26,8 @@ import { Workflow } from "../../core/models/workflow.models";
       </div>
       <div class="grid grid-2">
         <form class="form-grid" [class.mobile-hidden]="createTab !== 'ai'" [formGroup]="promptForm" (ngSubmit)="generate()">
-          <div class="panel-heading">
+          <div class="panel-heading builder-heading">
+            <span class="builder-icon builder-icon-ai" aria-hidden="true"><mat-icon>auto_awesome</mat-icon></span>
             <div class="workflow-builder-copy">
               <h3>Generate with AI</h3>
               <p>Start from a prompt when you want a strong first draft with stages, tasks, and automation ideas.</p>
@@ -53,7 +54,8 @@ import { Workflow } from "../../core/models/workflow.models";
         </form>
 
         <form class="form-grid" [class.mobile-hidden]="createTab !== 'manual'" [formGroup]="manualForm" (ngSubmit)="createManual()">
-          <div class="panel-heading">
+          <div class="panel-heading builder-heading">
+            <span class="builder-icon" aria-hidden="true"><mat-icon>edit</mat-icon></span>
             <div class="workflow-builder-copy">
               <h3>Create manually</h3>
               <p>Use this when you already know the process and want a fast, clean workflow without AI.</p>
@@ -136,7 +138,7 @@ import { Workflow } from "../../core/models/workflow.models";
           <small>{{ workflow.stages.length }} stages | {{ workflow.automationRules.length }} automations</small>
         </div>
         <div class="toolbar-actions workflow-row-actions">
-          <div class="status-pill">{{ workflow.status }}</div>
+          <div class="status-pill" [attr.data-status]="workflow.status">{{ workflow.status }}</div>
           <button
             *ngIf="canManage(workflow)"
             type="button"

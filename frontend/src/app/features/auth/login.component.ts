@@ -12,7 +12,7 @@ import { AuthService } from "../../core/services/auth.service";
       <div class="auth-layout">
         <section class="hero-banner surface-card auth-story">
           <div class="auth-story-glow" aria-hidden="true"></div>
-          <div class="eyebrow">AI Workflow Cloud</div>
+          <div class="auth-story-brand"><span class="auth-mark" aria-hidden="true">AW</span><div class="eyebrow">AI Workflow Cloud</div></div>
           <h1>Run complex work without making people fight the software.</h1>
           <p>
             Create workflows in plain language, track tasks in real time, and keep every handoff visible for your

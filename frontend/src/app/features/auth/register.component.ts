@@ -12,7 +12,7 @@ import { AuthService } from "../../core/services/auth.service";
       <div class="auth-layout">
         <section class="hero-banner surface-card auth-story auth-story-wide">
           <div class="auth-story-glow" aria-hidden="true"></div>
-          <div class="eyebrow">Set up your workspace</div>
+          <div class="auth-story-brand"><span class="auth-mark" aria-hidden="true">AW</span><div class="eyebrow">Set up your workspace</div></div>
           <h1>Start with one account, then invite the rest of the team.</h1>
           <p>
             Generate workflows, assign work, monitor live progress, and review activity in one place. The first account
@@ -45,7 +45,7 @@ import { AuthService } from "../../core/services/auth.service";
           <form class="form-grid" [formGroup]="form" (ngSubmit)="submit()">
             <label class="auth-field" [class.has-error]="showError('name', 'required') || showError('name', 'minlength')">
               <span class="auth-label">Name</span>
-              <input class="auth-input" type="text" formControlName="name" placeholder="Taran Sharma" />
+              <input class="auth-input" type="text" formControlName="name" placeholder="Your full name" />
               <span class="auth-help auth-help-error" *ngIf="showError('name', 'required')">Name is required.</span>
               <span class="auth-help auth-help-error" *ngIf="showError('name', 'minlength')">Name must be at least 2 characters.</span>
             </label>

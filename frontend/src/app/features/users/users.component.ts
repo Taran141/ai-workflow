@@ -48,7 +48,7 @@ import { UserDirectoryService } from "../../core/services/user-directory.service
           </select>
         </label>
         <ng-template #roleBadge>
-          <div class="status-pill">{{ user.role | titlecase }}</div>
+          <div class="status-pill">{{ user.role | titlecase }}{{ user._id === currentUserId ? ' · You' : '' }}</div>
         </ng-template>
       </div>
     </div>

@@ -18,6 +18,7 @@ import { NotificationStoreService } from "../../core/services/notification-store
           <h3>Inbox</h3>
           <p>Filter by channel, delivery status, or read state so the list stays manageable.</p>
         </div>
+        <div class="status-pill">{{ unreadCount$ | async }} unread</div>
       </div>
 
       <div class="toolbar-actions workflow-filter-bar notification-filters">
@@ -62,8 +63,8 @@ import { NotificationStoreService } from "../../core/services/notification-store
         <div>{{ item.message }}</div>
         <div class="toolbar-actions notification-meta-row" style="margin-top: 10px;">
           <span class="status-pill">{{ item.channel }}</span>
-          <span class="status-pill">{{ item.status }}</span>
-          <span>{{ item.createdAt | date: 'short' }}</span>
+          <span class="status-pill" [attr.data-status]="item.status">{{ item.status }}</span>
+          <span class="meta-time">{{ item.createdAt | date: 'short' }}</span>
           <button *ngIf="!item.isRead" mat-button color="primary" (click)="markAsRead(item._id)">Mark as read</button>
           <button mat-button color="warn" (click)="delete(item._id)">Delete</button>
         </div>
@@ -74,6 +75,7 @@ import { NotificationStoreService } from "../../core/services/notification-store
 export class NotificationsComponent implements OnInit {
   private readonly notificationStore = inject(NotificationStoreService);
   readonly notifications$ = this.notificationStore.notifications$;
+  readonly unreadCount$ = this.notificationStore.unreadCount$;
 
   ngOnInit() {
     this.notificationStore.load();

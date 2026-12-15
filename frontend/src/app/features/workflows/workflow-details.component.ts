@@ -31,7 +31,7 @@ interface ActivityResponse {
 
     <div class="page-header" *ngIf="workflow">
       <div>
-        <a routerLink="/workflows" class="back-link"><mat-icon>chevron_left</mat-icon>Workflows</a>
+        <a routerLink="/workflows" class="back-link"><mat-icon>chevron_left</mat-icon>Workflow Builder</a>
         <div class="eyebrow">Workflow operations</div>
         <h1 class="page-title">{{ workflow.title }}</h1>
         <p class="page-subtitle">{{ workflow.description || 'Structured workflow with live task orchestration.' }}</p>
@@ -50,7 +50,7 @@ interface ActivityResponse {
             <option value="completed">Completed</option>
           </select>
         </label>
-        <div class="status-pill">{{ workflow.status }}</div>
+        <div class="status-pill" [attr.data-status]="workflow.status">{{ workflow.status }}</div>
       </div>
     </div>
 
@@ -171,7 +171,7 @@ interface ActivityResponse {
                 <div>{{ task.description || 'No task description provided yet.' }}</div>
               </div>
               <div class="task-chip-group">
-                <span class="status-pill">{{ task.status }}</span>
+                <span class="status-pill" [attr.data-status]="task.status">{{ taskStatusLabels[task.status] ?? task.status }}</span>
                 <span class="status-pill">{{ task.priority }} priority</span>
               </div>
             </div>
@@ -264,7 +264,7 @@ interface ActivityResponse {
           </div>
 
           <div class="task-chat-meta">
-            <span class="status-pill">{{ selectedTask.status }}</span>
+            <span class="status-pill" [attr.data-status]="selectedTask.status">{{ taskStatusLabels[selectedTask.status] ?? selectedTask.status }}</span>
             <span class="status-pill">{{ resolveUserName(taskEdits[selectedTask._id]?.assignedTo) }}</span>
           </div>
 
@@ -353,6 +353,8 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
   showTaskForm = false;
   loadFailed = false;
   // Plain-English names for the rule values the backend can run (see backend/src/constants/automation.ts).
+  readonly taskStatusLabels: Record<string, string> = { todo: "To do", in_progress: "In progress", done: "Done" };
+
   readonly ruleLabels: Record<string, string> = {
     "task.completed": "When any task is completed",
     "stage.completed": "When every task in a stage is done",
