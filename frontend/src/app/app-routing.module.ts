@@ -2,6 +2,7 @@ import { NgModule } from "@angular/core";
 import { RouterModule, Routes } from "@angular/router";
 import { authGuard } from "./core/guards/auth.guard";
 import { ShellComponent } from "./shared/ui/shell.component";
+import { MoreComponent } from "./shared/ui/more.component";
 
 const routes: Routes = [
   {
@@ -37,6 +38,7 @@ const routes: Routes = [
         path: "activity",
         loadChildren: () => import("./features/activity/activity.module").then((m) => m.ActivityModule)
       },
+      { path: "more", component: MoreComponent },
       { path: "", pathMatch: "full", redirectTo: "dashboard" }
     ]
   },

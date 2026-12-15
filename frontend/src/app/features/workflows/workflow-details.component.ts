@@ -20,8 +20,18 @@ interface ActivityResponse {
 @Component({
   selector: "app-workflow-details",
   template: `
+    <div class="surface-card panel" *ngIf="loadFailed && !workflow">
+      <div class="empty-state">
+        <mat-icon>search_off</mat-icon>
+        <strong>This workflow is not available</strong>
+        <p>It may have been deleted, or you are not one of its participants.</p>
+        <a routerLink="/workflows" class="panel-link">Back to workflows</a>
+      </div>
+    </div>
+
     <div class="page-header" *ngIf="workflow">
       <div>
+        <a routerLink="/workflows" class="back-link"><mat-icon>chevron_left</mat-icon>Workflows</a>
         <div class="eyebrow">Workflow operations</div>
         <h1 class="page-title">{{ workflow.title }}</h1>
         <p class="page-subtitle">{{ workflow.description || 'Structured workflow with live task orchestration.' }}</p>
@@ -52,8 +62,9 @@ interface ActivityResponse {
             <p>These stages shape how work moves from intake to completion.</p>
           </div>
         </div>
-        <div class="timeline-item" *ngFor="let stage of workflow.stages">
-          <strong>{{ stage.order }}. {{ stage.name }}</strong>
+        <div class="timeline-item stage-item" *ngFor="let stage of workflow.stages">
+          <span class="stage-num">{{ stage.order }}</span>
+          <strong>{{ stage.name }}</strong>
         </div>
       </div>
 
@@ -68,7 +79,7 @@ interface ActivityResponse {
           <mat-icon>bolt</mat-icon>
           <p>No automation rules were defined for this workflow.</p>
         </div>
-        <div class="timeline-item" *ngFor="let rule of workflow.automationRules">
+        <div class="timeline-item rule-item" *ngFor="let rule of workflow.automationRules">
           <strong>{{ ruleLabels[rule.trigger] ?? rule.trigger }}</strong>
           <div>{{ ruleLabels[rule.action] ?? rule.action }}</div>
         </div>
@@ -84,7 +95,12 @@ interface ActivityResponse {
         <div class="status-pill">{{ tasks.length }} tasks</div>
       </div>
 
-      <form class="form-grid task-create-form" [formGroup]="taskForm" (ngSubmit)="createTask()">
+      <!-- Phones keep the new-task form folded away until asked for. -->
+      <button type="button" class="new-task-toggle" (click)="showTaskForm = !showTaskForm" [attr.aria-expanded]="showTaskForm">
+        {{ showTaskForm ? 'Close new task form' : '+ New task' }}
+      </button>
+
+      <form class="form-grid task-create-form" [class.mobile-hidden]="!showTaskForm" [formGroup]="taskForm" (ngSubmit)="createTask()">
         <div class="grid grid-2">
           <label class="auth-field">
             <span class="auth-label">Task title</span>
@@ -238,7 +254,7 @@ interface ActivityResponse {
           </div>
         </div>
 
-        <aside class="surface-card task-chat-panel" *ngIf="selectedTask; else selectTaskState">
+        <aside id="task-chat" class="surface-card task-chat-panel" *ngIf="selectedTask; else selectTaskState">
           <div class="panel-heading">
             <div>
               <h3>{{ selectedTask.title }}</h3>
@@ -334,6 +350,8 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
   taskEdits: Record<string, { status: Task["status"]; priority: Task["priority"]; assignedTo: string; stageName: string; deadline: string }> = {};
   savingTaskIds = new Set<string>();
   isCreatingTask = false;
+  showTaskForm = false;
+  loadFailed = false;
   // Plain-English names for the rule values the backend can run (see backend/src/constants/automation.ts).
   readonly ruleLabels: Record<string, string> = {
     "task.completed": "When any task is completed",
@@ -403,8 +421,13 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
   }
 
   load(workflowId: string) {
-    this.api.get<{ workflow: Workflow; tasks: Task[] }>(`/workflows/${workflowId}`).subscribe((response) => {
-      this.applyWorkflowResponse(response.workflow, response.tasks);
+    this.api.get<{ workflow: Workflow; tasks: Task[] }>(`/workflows/${workflowId}`).subscribe({
+      next: (response) => {
+        this.loadFailed = false;
+        this.applyWorkflowResponse(response.workflow, response.tasks);
+      },
+      // The error interceptor already shows the message; this replaces the otherwise blank page.
+      error: () => (this.loadFailed = true)
     });
   }
 
@@ -430,6 +453,7 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           this.isCreatingTask = false;
+          this.showTaskForm = false;
           this.taskForm.reset({
             title: "",
             description: "",
@@ -483,6 +507,10 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
     this.commentForm.reset({ message: "" });
     this.loadComments(task._id);
     this.loadTaskActivity(task._id);
+    // On narrow screens the chat sits below every task card, so bring it into view.
+    if (window.matchMedia("(max-width: 1024px)").matches) {
+      setTimeout(() => document.getElementById("task-chat")?.scrollIntoView({ block: "start" }));
+    }
   }
 
   closeConversation() {

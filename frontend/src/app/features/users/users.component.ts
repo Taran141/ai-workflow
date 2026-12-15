@@ -28,7 +28,8 @@ import { UserDirectoryService } from "../../core/services/user-directory.service
         <p>Once people register, they will show up here for assignment and collaboration.</p>
       </div>
 
-      <div class="workflow-row" *ngFor="let user of users">
+      <div class="workflow-row person-row" *ngFor="let user of users">
+        <div class="person-avatar" aria-hidden="true">{{ user.name.charAt(0) }}</div>
         <div class="row-stack">
           <strong>{{ user.name }}</strong>
           <div>{{ user.email }}</div>

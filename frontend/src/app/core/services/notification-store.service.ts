@@ -17,6 +17,9 @@ interface NotificationCreatedPayload {
 export class NotificationStoreService {
   private readonly notificationsSubject = new BehaviorSubject<NotificationItem[]>([]);
   readonly notifications$ = this.notificationsSubject.asObservable();
+  // The server's own count of unread in-app notifications; unlike the list it ignores the page's filters.
+  private readonly unreadCountSubject = new BehaviorSubject(0);
+  readonly unreadCount$ = this.unreadCountSubject.asObservable();
   private currentQuery: {
     channel?: "IN_APP" | "EMAIL" | "SMS";
     status?: "PENDING" | "SENT" | "FAILED" | "READ" | "SKIPPED";
@@ -26,6 +29,15 @@ export class NotificationStoreService {
   constructor(private readonly api: ApiService, private readonly socket: SocketService) {
     this.socket.on<NotificationCreatedPayload>("notification-created").subscribe((payload) => {
       this.notificationsSubject.next([payload.notification, ...this.notificationsSubject.value]);
+    });
+    this.socket.on<{ unreadCount: number }>("notification-unread-count").subscribe(({ unreadCount }) => {
+      this.unreadCountSubject.next(unreadCount);
+    });
+  }
+
+  loadUnreadCount() {
+    this.api.get<{ unreadCount: number }>("/notifications/unread-count").subscribe(({ unreadCount }) => {
+      this.unreadCountSubject.next(unreadCount);
     });
   }
 

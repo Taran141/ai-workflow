@@ -20,11 +20,11 @@ const JOIN_EARLY_MS = 10 * 60_000;
       </div>
     </div>
 
-    <div class="surface-card panel">
+    <div class="surface-card panel meetings-schedule">
       <div class="panel-heading">
         <div>
           <h3>Schedule a meeting</h3>
-          <p>Each meeting gets its own private video room. Hold Ctrl (Cmd on Mac) to pick several people.</p>
+          <p>Each meeting gets its own private video room.</p>
         </div>
       </div>
 
@@ -46,12 +46,14 @@ const JOIN_EARLY_MS = 10 * 60_000;
           </label>
         </div>
 
-        <label class="auth-field">
-          <span class="auth-label">Invite people</span>
-          <select class="auth-input" multiple size="5" formControlName="attendees">
-            <option *ngFor="let user of invitableUsers" [value]="user._id">{{ user.name }} · {{ user.email }}</option>
-          </select>
-        </label>
+        <fieldset class="invite-list">
+          <legend class="auth-label">Invite people</legend>
+          <label class="invite-option" *ngFor="let user of invitableUsers">
+            <input type="checkbox" [checked]="isInvited(user._id)" (change)="toggleInvite(user._id, $any($event.target).checked)" />
+            <span>{{ user.name }} <small>{{ user.email }}</small></span>
+          </label>
+          <p class="auth-help" *ngIf="invitableUsers.length === 0">No teammates to invite yet.</p>
+        </fieldset>
 
         <label class="auth-field">
           <span class="auth-label">Agenda (optional)</span>
@@ -66,7 +68,7 @@ const JOIN_EARLY_MS = 10 * 60_000;
       </form>
     </div>
 
-    <div class="surface-card panel">
+    <div class="surface-card panel meetings-upcoming">
       <div class="panel-heading">
         <div>
           <h3>Upcoming</h3>
@@ -81,14 +83,20 @@ const JOIN_EARLY_MS = 10 * 60_000;
         <p>Schedule one above and it will show up here for everyone you invite.</p>
       </div>
 
-      <div class="workflow-row" *ngFor="let meeting of meetings">
-        <div class="row-stack">
-          <strong>{{ meeting.title }}</strong>
-          <div>{{ meeting.startsAt | date: 'EEE, MMM d, h:mm a' }} · {{ meeting.durationMinutes }} min</div>
-          <small>Organized by {{ nameOf(meeting.createdBy) }} · with {{ attendeeNames(meeting) }}</small>
-          <small *ngIf="meeting.description">{{ meeting.description }}</small>
+      <div class="workflow-row meeting-row" *ngFor="let meeting of meetings">
+        <div class="meeting-main">
+          <div class="date-tile" aria-hidden="true">
+            <span>{{ meeting.startsAt | date: 'MMM' }}</span>
+            <strong>{{ meeting.startsAt | date: 'd' }}</strong>
+          </div>
+          <div class="row-stack">
+            <strong>{{ meeting.title }}</strong>
+            <div>{{ meeting.startsAt | date: 'EEE, MMM d, h:mm a' }} · {{ meeting.durationMinutes }} min</div>
+            <small>Organized by {{ nameOf(meeting.createdBy) }} · with {{ attendeeNames(meeting) }}</small>
+            <small *ngIf="meeting.description">{{ meeting.description }}</small>
+          </div>
         </div>
-        <div class="toolbar-actions">
+        <div class="toolbar-actions meeting-actions">
           <ng-container [ngSwitch]="stateOf(meeting)">
             <a *ngSwitchCase="'open'" mat-flat-button color="primary" [href]="meeting.joinUrl" target="_blank" rel="noopener">
               <mat-icon>videocam</mat-icon> Join
@@ -180,6 +188,15 @@ export class MeetingsComponent implements OnInit {
 
   attendeeNames(meeting: Meeting) {
     return meeting.attendees.length ? meeting.attendees.map((id) => this.nameOf(id)).join(", ") : "no one else yet";
+  }
+
+  isInvited(userId: string) {
+    return this.form.controls.attendees.value.includes(userId);
+  }
+
+  toggleInvite(userId: string, invited: boolean) {
+    const current = this.form.controls.attendees.value.filter((id) => id !== userId);
+    this.form.controls.attendees.setValue(invited ? [...current, userId] : current);
   }
 
   private load() {

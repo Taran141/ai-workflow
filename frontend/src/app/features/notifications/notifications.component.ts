@@ -20,7 +20,7 @@ import { NotificationStoreService } from "../../core/services/notification-store
         </div>
       </div>
 
-      <div class="toolbar-actions workflow-filter-bar">
+      <div class="toolbar-actions workflow-filter-bar notification-filters">
         <label class="auth-field compact-field">
           <span class="auth-label">Channel</span>
           <select class="auth-input auth-select" (change)="applyChannel($any($event.target).value)">
@@ -57,7 +57,7 @@ import { NotificationStoreService } from "../../core/services/notification-store
         <p>Try clearing a filter or wait for the next live event to arrive.</p>
       </div>
 
-      <div class="notification-item" *ngFor="let item of notifications$ | async">
+      <div class="notification-item" [class.unread]="!item.isRead" *ngFor="let item of notifications$ | async">
         <strong>{{ item.title }}</strong>
         <div>{{ item.message }}</div>
         <div class="toolbar-actions notification-meta-row" style="margin-top: 10px;">

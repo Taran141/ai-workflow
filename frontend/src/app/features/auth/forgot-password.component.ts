@@ -9,6 +9,7 @@ import { AuthService } from "../../core/services/auth.service";
   template: `
     <div class="auth-shell">
       <section class="surface-card auth-card auth-form-card auth-single">
+        <div class="auth-brand"><span class="auth-mark" aria-hidden="true">AW</span>AI Workflow Cloud</div>
         <div class="auth-form-header">
           <div class="eyebrow">Account recovery</div>
           <h2>Reset your password</h2>

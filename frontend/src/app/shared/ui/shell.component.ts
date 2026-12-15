@@ -1,6 +1,7 @@
 import { Component, inject } from "@angular/core";
 import { AuthService } from "../../core/services/auth.service";
 import { AuthStateService } from "../../core/services/auth-state.service";
+import { NotificationStoreService } from "../../core/services/notification-store.service";
 
 @Component({
   selector: "app-shell",
@@ -68,15 +69,42 @@ import { AuthStateService } from "../../core/services/auth-state.service";
         </div>
         <router-outlet></router-outlet>
       </main>
+      <!-- Phone-only navigation; replaces the sidebar below 640px. -->
+      <nav class="tab-bar" aria-label="Main">
+        <a routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <mat-icon>space_dashboard</mat-icon><span>Home</span>
+        </a>
+        <a routerLink="/workflows" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <mat-icon>account_tree</mat-icon><span>Workflows</span>
+        </a>
+        <a routerLink="/meetings" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <mat-icon>videocam</mat-icon><span>Meetings</span>
+        </a>
+        <a routerLink="/notifications" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <span class="tab-icon">
+            <mat-icon>notifications</mat-icon>
+            <span class="tab-badge" *ngIf="unread$ | async as unread">{{ unread }}</span>
+          </span>
+          <span>Alerts</span>
+        </a>
+        <a routerLink="/more" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <mat-icon>more_horiz</mat-icon><span>More</span>
+        </a>
+      </nav>
     </div>
   `
 })
 export class ShellComponent {
   private readonly authState = inject(AuthStateService);
   readonly user$ = this.authState.user$;
+  private readonly notificationStore = inject(NotificationStoreService);
+  readonly unread$ = this.notificationStore.unreadCount$;
   resendState: "idle" | "sending" | "sent" = "idle";
 
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) {
+    // Feeds the Alerts badge on every page; the socket keeps it current afterwards.
+    this.notificationStore.loadUnreadCount();
+  }
 
   logout() {
     this.authService.logout();

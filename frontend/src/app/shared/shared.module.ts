@@ -15,9 +15,10 @@ import { MatSnackBarModule } from "@angular/material/snack-bar";
 import { MatToolbarModule } from "@angular/material/toolbar";
 import { ShellComponent } from "./ui/shell.component";
 import { LoadingSkeletonComponent } from "./ui/loading-skeleton.component";
+import { MoreComponent } from "./ui/more.component";
 
 @NgModule({
-  declarations: [ShellComponent, LoadingSkeletonComponent],
+  declarations: [ShellComponent, LoadingSkeletonComponent, MoreComponent],
   imports: [
     CommonModule,
     FormsModule,

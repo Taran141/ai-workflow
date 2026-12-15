@@ -1187,3 +1187,1076 @@ button.auth-switch {
 .verify-banner span {
   flex: 1 1 260px;
 }
+
+/* ---------- Mobile: bottom tab bar + More page (design: Mobile · Tab bar / More) ---------- */
+.tab-bar {
+  display: none;
+}
+
+.mobile-title {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 24px;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.more-page {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+}
+
+.more-card {
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(28, 42, 36, 0.05);
+}
+
+.more-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+}
+
+.more-profile .user-avatar {
+  flex: none;
+  border-radius: 50%;
+  text-transform: uppercase;
+}
+
+.more-profile-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: #3d4a41;
+  font-size: 14px;
+}
+
+.more-profile-meta strong {
+  font-size: 17px;
+  color: var(--text);
+}
+
+.more-role {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(37, 95, 82, 0.14);
+  color: var(--primary-strong);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.more-links {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+}
+
+.more-links a {
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  border-radius: 14px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.more-links a:hover {
+  background: rgba(37, 95, 82, 0.05);
+}
+
+.more-link-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #e6efe9;
+  color: var(--primary-strong);
+  display: grid;
+  place-items: center;
+}
+
+.more-link-text {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  font-size: 15px;
+}
+
+.more-link-text small {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.more-chevron {
+  color: var(--muted);
+}
+
+.more-tip {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #143b32;
+  color: rgba(244, 246, 239, 0.9);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.more-tip mat-icon {
+  flex: none;
+  color: #ffd8a0;
+}
+
+.more-logout {
+  min-height: 50px;
+  border-radius: 12px;
+  border: 1px solid rgba(179, 38, 30, 0.35);
+  background: #fff;
+  color: #a3261e;
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .app-shell .sidebar {
+    display: none;
+  }
+
+  .app-shell .content {
+    padding: 16px 16px calc(92px + env(safe-area-inset-bottom));
+  }
+
+  .tab-bar {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 6px 6px calc(10px + env(safe-area-inset-bottom));
+    background: #fff;
+    border-top: 1px solid rgba(19, 33, 27, 0.1);
+  }
+
+  .tab-bar a {
+    min-height: 56px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border-radius: 14px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .tab-bar a.active {
+    color: var(--primary-strong);
+    background: rgba(37, 95, 82, 0.1);
+  }
+
+  .tab-icon {
+    position: relative;
+    display: flex;
+  }
+
+  .tab-badge {
+    position: absolute;
+    top: -5px;
+    right: -9px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--text);
+    font-size: 10px;
+    display: grid;
+    place-items: center;
+  }
+}
+
+/* ---------- Mobile: sign-in screens (design: Mobile · Authentication) ---------- */
+.auth-brand {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .auth-shell {
+    padding: 0;
+    place-items: stretch;
+    align-content: start;
+  }
+
+  .auth-shell::before,
+  .auth-shell::after,
+  .auth-story-glow,
+  .auth-highlights,
+  .auth-story-wide {
+    display: none;
+  }
+
+  .auth-layout {
+    gap: 0;
+  }
+
+  /* Sign in: dark hero on top, form flat underneath. */
+  .hero-banner.auth-story {
+    order: 0;
+    padding: 40px 24px 32px;
+    border: 0;
+    border-radius: 0 0 28px 28px;
+    background: var(--primary-strong);
+    gap: 14px;
+  }
+
+  .auth-story .eyebrow {
+    color: #ffd8a0;
+  }
+
+  .auth-story h1 {
+    font-size: 28px;
+    line-height: 1.15;
+    max-width: none;
+    letter-spacing: -0.01em;
+  }
+
+  .auth-story p {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .auth-card.auth-form-card {
+    order: 1;
+    max-width: none;
+    padding: 28px 24px 32px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    gap: 18px;
+  }
+
+  .auth-single {
+    width: 100%;
+  }
+
+  .auth-form-header {
+    gap: 6px;
+  }
+
+  .auth-form-header h2 {
+    font-size: 26px;
+    letter-spacing: -0.01em;
+  }
+
+  .auth-form-header p {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .auth-form-header .eyebrow {
+    color: #9a5a1f;
+    order: -1;
+    margin-bottom: 16px;
+  }
+
+  /* Register / recovery / verify: small brand row instead of the hero. */
+  .auth-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: "Space Grotesk", sans-serif;
+    font-weight: 700;
+    font-size: 17px;
+  }
+
+  .auth-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: #e09a47;
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+  }
+
+  .auth-input {
+    min-height: 50px;
+    border-radius: 12px;
+  }
+
+  .primary-action {
+    border-radius: 14px;
+  }
+}
+
+/* ---------- Workspace pages ---------- */
+a.workflow-row {
+  color: inherit;
+  text-decoration: none;
+}
+
+.panel-link {
+  flex: none;
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* ---------- Mobile: shared workspace page chrome + Dashboard (design: Mobile · Dashboard) ---------- */
+@media (max-width: 640px) {
+  .verify-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .verify-banner span {
+    flex: none;
+  }
+
+  .verify-banner mat-icon {
+    display: none;
+  }
+
+  .timeline-item {
+    display: grid;
+    gap: 3px;
+    padding: 12px 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .timeline-item strong {
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .timeline-item small {
+    font-size: 12px;
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .page-title {
+    font-size: 24px;
+    letter-spacing: -0.01em;
+  }
+
+  .page-subtitle {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .grid {
+    gap: 16px;
+  }
+
+  .surface-card {
+    border-radius: 20px;
+  }
+
+  .panel {
+    padding: 18px;
+  }
+
+  .panel-heading {
+    align-items: center;
+  }
+
+  .panel-heading p {
+    display: none;
+  }
+
+  .dashboard-layout {
+    margin-top: 16px;
+    gap: 16px;
+  }
+
+  /* Three compact stat tiles in one row: number over a short label. */
+  .grid-3.dashboard-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .dashboard-metrics .metric-card {
+    padding: 14px;
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+
+  .dashboard-metrics .metric-card p {
+    display: none;
+  }
+
+  .dashboard-metrics .metric-card h2 {
+    font-size: 30px;
+  }
+
+  .dashboard-metrics .metric-label {
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+    line-height: 1.3;
+  }
+
+  .workflow-row {
+    padding: 14px;
+    margin-bottom: 8px;
+    border: 0;
+    border-radius: 14px;
+    background: rgba(37, 95, 82, 0.05);
+  }
+
+  .workflow-row .row-stack {
+    min-width: 0;
+    font-size: 13px;
+  }
+
+  .workflow-row .row-stack strong {
+    font-size: 15px;
+  }
+}
+
+/* ---------- Mobile: Workflow Builder (design: Mobile · Workflow Builder) ---------- */
+.segmented {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .mobile-hidden {
+    display: none !important;
+  }
+
+  .segmented {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 14px;
+    border-radius: 14px;
+    background: var(--bg);
+  }
+
+  .segmented button {
+    min-height: 44px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .segmented button[aria-selected="true"] {
+    background: #fff;
+    color: var(--primary-strong);
+    box-shadow: 0 2px 8px rgba(28, 42, 36, 0.1);
+  }
+
+  .workflow-builder-panel {
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+
+  .workflow-builder-panel .form-grid {
+    gap: 16px;
+  }
+
+  /* The tab label already names the form. */
+  .workflow-builder-copy h3 {
+    display: none;
+  }
+
+  .workflow-builder-copy p {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .workflow-builder-panel .panel-heading {
+    margin-bottom: 0;
+  }
+
+  .workflow-builder-panel .panel-heading p {
+    display: block;
+  }
+
+  .workflow-filter-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .workflow-filter-bar .workflow-search-field {
+    grid-column: 1 / -1;
+  }
+
+  .workflow-filter-bar .compact-field {
+    width: auto;
+  }
+
+  .workflow-card-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .workflow-card-row:hover {
+    transform: none;
+  }
+
+  .workflow-row-actions {
+    justify-content: space-between;
+  }
+
+  .workflow-row-actions .mat-mdc-outlined-button {
+    border: 0;
+    --mdc-outlined-button-label-text-color: #a3261e;
+  }
+
+  .workflow-filter-bar .auth-select {
+    padding: 0 12px;
+  }
+}
+
+/* ---------- Workflow details: stage numbers + phone layout (design: Mobile · Workflow details) ---------- */
+.stage-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stage-num {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.back-link,
+.new-task-toggle {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -8px 0 4px -8px;
+    color: var(--text);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .page-header .eyebrow {
+    color: #9a5a1f;
+  }
+
+  .workflow-header-actions {
+    width: 100%;
+    flex-direction: row;
+    align-items: flex-end;
+  }
+
+  .workflow-header-actions .compact-field {
+    flex: 1;
+    width: auto;
+  }
+
+  .workflow-header-actions .status-pill {
+    margin-bottom: 12px;
+  }
+
+  .workflow-overview {
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .stage-item {
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    border: 0;
+    border-radius: 12px;
+    background: rgba(37, 95, 82, 0.05);
+  }
+
+  .stage-item strong {
+    font-size: 15px;
+  }
+
+  .rule-item {
+    padding: 12px;
+    margin-bottom: 8px;
+    border: 0;
+    border-radius: 12px;
+    background: rgba(207, 127, 53, 0.08);
+  }
+
+  .task-operations-panel {
+    gap: 14px;
+  }
+
+  .new-task-toggle {
+    display: block;
+    min-height: 46px;
+    border-radius: 12px;
+    border: 1px solid rgba(37, 95, 82, 0.45);
+    background: #fff;
+    color: var(--primary-strong);
+    font: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .task-create-form {
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px dashed rgba(37, 95, 82, 0.3);
+    background: #fbfcf9;
+  }
+
+  .task-create-form .grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .task-create-form .grid-3 .auth-field:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .task-submit-button,
+  .task-save-button {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .task-list-column {
+    gap: 12px;
+  }
+
+  .task-card,
+  .task-card:first-of-type {
+    padding: 14px;
+    gap: 12px;
+    border: 1px solid rgba(19, 33, 27, 0.12);
+    border-radius: 16px;
+    background: #fff;
+  }
+
+  .task-card-active {
+    border: 2px solid var(--primary);
+    box-shadow: none;
+  }
+
+  .grid-2.task-edit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .task-edit-grid .task-meta-card {
+    display: none;
+  }
+
+  .task-card .toolbar-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .task-card .toolbar-actions > * {
+    min-height: 46px;
+  }
+
+  .task-card .task-save-button {
+    padding: 0 8px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .task-card .mat-mdc-outlined-button {
+    border-radius: 12px;
+    border: 1px solid rgba(37, 95, 82, 0.45);
+    color: var(--primary-strong);
+    font-weight: 700;
+  }
+
+  /* Narrow columns: smaller side padding and a drawn chevron so the value is readable. */
+  .auth-select {
+    padding: 0 34px 0 12px;
+    background: #fbfcf9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23255f52' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center;
+  }
+
+  .auth-select-wrap .auth-select {
+    background-image: none;
+  }
+
+  .workflow-textarea {
+    padding: 12px;
+  }
+
+  .task-chat-panel {
+    position: static;
+    padding: 18px;
+  }
+
+  .task-comment-item {
+    grid-template-columns: 32px 1fr;
+    gap: 10px;
+  }
+
+  .task-comment-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-size: 13px;
+  }
+
+  .task-comment-body {
+    padding: 10px 12px;
+    border-radius: 14px;
+    font-size: 14px;
+  }
+}
+
+/* ---------- Meetings: date tile + invite checkboxes; phone order (design: Mobile · Meetings) ---------- */
+.meetings-schedule {
+  margin-bottom: 20px;
+}
+
+.meeting-main {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+}
+
+.date-tile {
+  flex: none;
+  width: 54px;
+  padding: 8px 0;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid rgba(19, 33, 27, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.date-tile span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #9a5a1f;
+  text-transform: uppercase;
+}
+
+.date-tile strong {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 22px;
+}
+
+/* No Material theme is loaded, so give Join the design's solid button. */
+.meeting-actions .mat-mdc-unelevated-button {
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 14px;
+  --mdc-filled-button-container-color: var(--primary);
+  --mdc-filled-button-label-text-color: #fff;
+  font-weight: 700;
+}
+
+.meeting-actions .mat-warn,
+.notification-meta-row .mat-warn {
+  --mdc-text-button-label-text-color: #a3261e;
+}
+
+.notification-meta-row .mat-primary {
+  --mdc-text-button-label-text-color: var(--primary);
+}
+
+.invite-list {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.invite-list legend {
+  margin-bottom: 8px;
+}
+
+.invite-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(19, 33, 27, 0.12);
+  background: #fbfcf9;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.invite-option input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+}
+
+.invite-option small {
+  display: block;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  /* Upcoming first, the scheduling form underneath. */
+  app-meetings {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .meetings-upcoming {
+    order: 1;
+    margin-bottom: 16px;
+  }
+
+  .meetings-schedule {
+    order: 2;
+    margin-bottom: 0;
+  }
+
+  .meetings-schedule .grid-3 {
+    gap: 16px;
+  }
+
+  .meeting-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .meeting-main {
+    gap: 12px;
+  }
+
+  .date-tile {
+    width: 50px;
+    padding: 6px 0;
+    border-radius: 12px;
+  }
+
+  .date-tile strong {
+    font-size: 20px;
+  }
+
+  .meeting-actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .meeting-actions > :first-child {
+    flex: 1;
+    justify-content: center;
+    min-height: 46px;
+  }
+
+  .invite-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- People avatars ---------- */
+.person-row {
+  justify-content: flex-start;
+}
+
+.person-row .row-stack {
+  flex: 1;
+  min-width: 0;
+}
+
+.person-avatar {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #e6efe9;
+  color: var(--primary-strong);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* ---------- Mobile: Notifications, People, Activity ---------- */
+@media (max-width: 640px) {
+  .workflow-filter-bar.notification-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .notification-item,
+  .notification-item:last-child {
+    position: relative;
+    display: grid;
+    gap: 6px;
+    padding: 14px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(19, 33, 27, 0.1);
+    border-radius: 16px;
+    background: #fff;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .notification-item strong {
+    font-size: 15px;
+    color: var(--text);
+  }
+
+  .notification-item.unread {
+    border-color: rgba(37, 95, 82, 0.35);
+    background: #f7fbf8;
+  }
+
+  .notification-item.unread strong::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    vertical-align: middle;
+  }
+
+  .notification-meta-row {
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .notification-meta-row .status-pill {
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+
+  .notification-meta-row button {
+    flex: 1 1 40%;
+  }
+
+  .person-row,
+  .person-row:last-child {
+    gap: 12px;
+    padding: 14px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: #fff;
+  }
+
+  .person-row .row-stack {
+    font-size: 14px;
+    gap: 2px;
+  }
+
+  .person-row .row-stack div {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .person-row .compact-field {
+    width: 110px;
+  }
+
+  .person-row .compact-field .auth-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .activity-item {
+    position: relative;
+    padding-left: 21px;
+  }
+
+  .activity-item::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 18px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+}
+
+/* ---------- Phone fixes: long unbroken text, tap targets ---------- */
+/* Emails, URLs and long titles wrap instead of widening the page. */
+.content,
+.auth-shell {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .content .mat-mdc-button-base,
+  .verify-banner button {
+    min-height: 44px;
+  }
+
+  /* Keep toasts inside the screen and above the tab bar. */
+  .mat-mdc-snack-bar-container {
+    margin: 8px 8px calc(88px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .mat-mdc-snack-bar-container .mdc-snackbar__surface {
+    min-width: 0;
+    max-width: calc(100vw - 16px);
+  }
+
+  .panel-link,
+  .auth-switch,
+  .auth-link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}

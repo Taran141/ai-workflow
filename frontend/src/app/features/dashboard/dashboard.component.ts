@@ -15,7 +15,7 @@ import { WorkflowStoreService } from "../../core/services/workflow-store.service
       <div class="status-pill status-pill-strong"><span class="status-dot"></span> Live system connected</div>
     </div>
 
-    <section class="grid grid-3">
+    <section class="grid grid-3 dashboard-metrics">
       <div class="surface-card metric-card metric-card-highlight">
         <div class="metric-label">Active workflows</div>
         <h2>{{ (workflows$ | async)?.length || 0 }}</h2>
@@ -23,7 +23,7 @@ import { WorkflowStoreService } from "../../core/services/workflow-store.service
       </div>
       <div class="surface-card metric-card">
         <div class="metric-label">Unread notifications</div>
-        <h2>{{ unreadCount }}</h2>
+        <h2>{{ unreadCount$ | async }}</h2>
         <p>Fresh updates waiting for review or acknowledgement.</p>
       </div>
       <div class="surface-card metric-card">
@@ -40,6 +40,7 @@ import { WorkflowStoreService } from "../../core/services/workflow-store.service
             <h3>Recent Workflows</h3>
             <p>Open a workflow to inspect stages, automations, and downstream tasks.</p>
           </div>
+          <a routerLink="/workflows" class="panel-link">View all</a>
         </div>
         <ng-container *ngIf="(loading$ | async) === false; else loadingState">
           <div class="empty-state" *ngIf="(workflows$ | async)?.length === 0">
@@ -47,13 +48,13 @@ import { WorkflowStoreService } from "../../core/services/workflow-store.service
             <strong>No workflows yet</strong>
             <p>Create your first workflow from the builder to populate this dashboard.</p>
           </div>
-          <div class="workflow-row" *ngFor="let workflow of workflows$ | async">
+          <a class="workflow-row" *ngFor="let workflow of workflows$ | async" [routerLink]="['/workflows', workflow._id]">
             <div class="row-stack">
               <strong>{{ workflow.title }}</strong>
               <div>{{ workflow.description || 'AI-generated operational workflow' }}</div>
             </div>
             <div class="status-pill">{{ workflow.status }}</div>
-          </div>
+          </a>
         </ng-container>
         <ng-template #loadingState>
           <app-loading-skeleton [height]="80"></app-loading-skeleton>
@@ -71,7 +72,7 @@ import { WorkflowStoreService } from "../../core/services/workflow-store.service
           <mat-icon>history</mat-icon>
           <p>Activity will appear here once workflows and tasks start changing.</p>
         </div>
-        <div class="timeline-item" *ngFor="let activity of activities$ | async">
+        <div class="timeline-item activity-item" *ngFor="let activity of activities$ | async">
           <strong>{{ describeActivity(activity) }}</strong>
           <div>{{ describeActivityContext(activity) }}</div>
           <small>{{ activity.createdAt | date: 'short' }}</small>
@@ -88,15 +89,12 @@ export class DashboardComponent implements OnInit {
   readonly workflows$ = this.workflowStore.workflows$;
   readonly loading$ = this.workflowStore.loading$;
   readonly activities$ = this.activityStore.activities$;
-  unreadCount = 0;
+  readonly unreadCount$ = this.notificationStore.unreadCount$;
 
   ngOnInit() {
     this.workflowStore.refresh();
-    this.notificationStore.load();
+    this.notificationStore.loadUnreadCount();
     this.activityStore.load();
-    this.notificationStore.notifications$.subscribe((items) => {
-      this.unreadCount = items.filter((item) => !item.isRead).length;
-    });
   }
 
   describeActivity(activity: ActivityItem) {

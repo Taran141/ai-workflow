@@ -10,7 +10,7 @@ import { AuthService } from "../../core/services/auth.service";
   template: `
     <div class="auth-shell">
       <div class="auth-layout">
-        <section class="hero-banner surface-card auth-story">
+        <section class="hero-banner surface-card auth-story auth-story-wide">
           <div class="auth-story-glow" aria-hidden="true"></div>
           <div class="eyebrow">Set up your workspace</div>
           <h1>Start with one account, then invite the rest of the team.</h1>
@@ -35,6 +35,7 @@ import { AuthService } from "../../core/services/auth.service";
         </section>
 
         <section class="surface-card auth-card auth-form-card">
+          <div class="auth-brand"><span class="auth-mark" aria-hidden="true">AW</span>AI Workflow Cloud</div>
           <div class="auth-form-header">
             <div class="eyebrow">Create account</div>
             <h2>Create your workspace account</h2>

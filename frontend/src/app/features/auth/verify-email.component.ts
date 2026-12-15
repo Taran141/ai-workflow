@@ -9,6 +9,7 @@ import { AuthStateService } from "../../core/services/auth-state.service";
   template: `
     <div class="auth-shell">
       <section class="surface-card auth-card auth-form-card auth-single">
+        <div class="auth-brand"><span class="auth-mark" aria-hidden="true">AW</span>AI Workflow Cloud</div>
         <div class="auth-form-header">
           <div class="eyebrow">Email confirmation</div>
           <h2>{{ state === 'verified' ? 'Email confirmed' : state === 'failed' ? 'Link not valid' : 'Confirming your email...' }}</h2>

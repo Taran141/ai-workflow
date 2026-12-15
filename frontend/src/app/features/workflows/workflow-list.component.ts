@@ -19,8 +19,13 @@ import { Workflow } from "../../core/models/workflow.models";
     </div>
 
     <div class="surface-card panel workflow-builder-panel">
+      <!-- Phones show one form at a time; desktop shows both side by side. -->
+      <div class="segmented" role="tablist" aria-label="Create a workflow">
+        <button type="button" role="tab" [attr.aria-selected]="createTab === 'ai'" (click)="createTab = 'ai'">Generate with AI</button>
+        <button type="button" role="tab" [attr.aria-selected]="createTab === 'manual'" (click)="createTab = 'manual'">Create manually</button>
+      </div>
       <div class="grid grid-2">
-        <form class="form-grid" [formGroup]="promptForm" (ngSubmit)="generate()">
+        <form class="form-grid" [class.mobile-hidden]="createTab !== 'ai'" [formGroup]="promptForm" (ngSubmit)="generate()">
           <div class="panel-heading">
             <div class="workflow-builder-copy">
               <h3>Generate with AI</h3>
@@ -47,7 +52,7 @@ import { Workflow } from "../../core/models/workflow.models";
           </div>
         </form>
 
-        <form class="form-grid" [formGroup]="manualForm" (ngSubmit)="createManual()">
+        <form class="form-grid" [class.mobile-hidden]="createTab !== 'manual'" [formGroup]="manualForm" (ngSubmit)="createManual()">
           <div class="panel-heading">
             <div class="workflow-builder-copy">
               <h3>Create manually</h3>
@@ -130,7 +135,7 @@ import { Workflow } from "../../core/models/workflow.models";
           <div>{{ workflow.description || 'Operational workflow ready for execution.' }}</div>
           <small>{{ workflow.stages.length }} stages | {{ workflow.automationRules.length }} automations</small>
         </div>
-        <div class="toolbar-actions">
+        <div class="toolbar-actions workflow-row-actions">
           <div class="status-pill">{{ workflow.status }}</div>
           <button
             *ngIf="canManage(workflow)"
@@ -165,6 +170,7 @@ export class WorkflowListComponent implements OnInit {
   });
   deletingIds = new Set<string>();
   isCreatingManual = false;
+  createTab: "ai" | "manual" = "ai";
   isGeneratingWorkflow = false;
 
   ngOnInit() {

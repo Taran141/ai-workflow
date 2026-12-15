@@ -35,7 +35,7 @@ import { ActivityStoreService } from "../../core/services/activity-store.service
         </label>
       </div>
 
-      <div class="timeline-item" *ngFor="let item of activities$ | async">
+      <div class="timeline-item activity-item" *ngFor="let item of activities$ | async">
         <strong>{{ describeActivity(item) }}</strong>
         <div>{{ describeActivityContext(item) }}</div>
         <small>{{ item.createdAt | date: 'medium' }}</small>
