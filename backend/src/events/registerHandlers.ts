@@ -322,6 +322,8 @@ export const registerEventHandlers = () => {
 
     const workflow = await workflowRepository.findById(String(workflowId));
     const recipientIds = unique((participants as string[] | undefined) ?? workflow?.participants.map((participant) => participant.toString()) ?? []);
+    const audience = getWorkflowAudience(workflow, recipientIds);
+    socketGateway.emitWorkflowUpdated(String(workflowId), audience, { workflowId, status });
     const recipients = await getUsers(recipientIds);
 
     await fanOutNotification({
@@ -334,7 +336,7 @@ export const registerEventHandlers = () => {
       dedupeKey: `${eventId}:participants`
     });
 
-    await publishActivity(activity, getWorkflowAudience(workflow, recipientIds));
+    await publishActivity(activity, audience);
   });
 
   eventBus.on(DomainEvents.WORKFLOW_DELETED, async ({ workflowId, actorId, title, audience }, { eventId }) => {

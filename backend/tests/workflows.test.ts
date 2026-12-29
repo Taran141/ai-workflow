@@ -209,4 +209,27 @@ describe("workflows and tasks", () => {
       expect((await WorkflowModel.findById(workflowId))?.status).toBe("completed");
     });
   });
+
+  it("reopens a completed workflow when a task is reopened or added, but not for other task edits", async () => {
+    const workflowId = await createWorkflow("Reopened");
+    const post = (title: string) => server.as(owner.token).post("/tasks", { title, workflowId, stageName: "Todo" });
+    const patchTask = (id: string, data: object) => server.as(owner.token).patch(`/tasks/${id}`, data);
+    const complete = () => server.as(owner.token).patch(`/workflows/${workflowId}`, { status: "completed" });
+    const status = async () => (await WorkflowModel.findById(workflowId))?.status;
+
+    const taskId = (await post("First")).body._id as string;
+    await patchTask(taskId, { status: "done" });
+    await complete();
+
+    await patchTask(taskId, { priority: "high" });
+    expect(await status()).toBe("completed");
+
+    await patchTask(taskId, { status: "todo" });
+    expect(await status()).toBe("active");
+
+    await complete();
+    await post("Second");
+    expect(await status()).toBe("active");
+    await settleEvents();
+  });
 });

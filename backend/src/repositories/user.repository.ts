@@ -1,9 +1,22 @@
 import { Role } from "../constants/roles";
 import { UserModel } from "../models/User";
+import { isDuplicateKeyError } from "../utils/mongo";
 
 export class UserRepository {
   create(data: Record<string, unknown>) {
     return UserModel.create(data);
+  }
+
+  /** Creates the workspace's first admin, or returns null when someone else just became it. */
+  async createBootstrapAdmin(data: Record<string, unknown>) {
+    // The unique index decides the winner, so it has to exist before the insert.
+    await UserModel.init();
+    try {
+      return await UserModel.create({ ...data, role: "admin", bootstrapAdmin: true });
+    } catch (error) {
+      if (isDuplicateKeyError(error, "bootstrapAdmin")) return null;
+      throw error;
+    }
   }
 
   count() {

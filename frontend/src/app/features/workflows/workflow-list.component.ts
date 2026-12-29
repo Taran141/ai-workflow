@@ -138,7 +138,7 @@ import { Workflow } from "../../core/models/workflow.models";
           <small>{{ workflow.stages.length }} stages | {{ workflow.automationRules.length }} automations</small>
         </div>
         <div class="toolbar-actions workflow-row-actions">
-          <div class="status-pill" [attr.data-status]="workflow.status">{{ workflow.status }}</div>
+          <div class="status-pill" [attr.data-status]="workflow.status">{{ workflow.status | titlecase }}</div>
           <button
             *ngIf="canManage(workflow)"
             type="button"
@@ -151,6 +151,14 @@ import { Workflow } from "../../core/models/workflow.models";
           </button>
         </div>
       </div>
+
+      <ng-container *ngIf="paging$ | async as paging">
+        <nav class="toolbar-actions workflow-pager" aria-label="Workflow pages" *ngIf="paging.pages > 1">
+          <button type="button" mat-stroked-button [disabled]="paging.page <= 1" (click)="goToPage(paging.page - 1)">Previous</button>
+          <span aria-live="polite">Page {{ paging.page }} of {{ paging.pages }}</span>
+          <button type="button" mat-stroked-button [disabled]="paging.page >= paging.pages" (click)="goToPage(paging.page + 1)">Next</button>
+        </nav>
+      </ng-container>
     </div>
   `
 })
@@ -162,6 +170,7 @@ export class WorkflowListComponent implements OnInit {
   private readonly authState = inject(AuthStateService);
 
   readonly workflows$ = this.workflowStore.workflows$;
+  readonly paging$ = this.workflowStore.paging$;
   readonly promptForm = this.fb.group({
     prompt: ["Create employee onboarding workflow", [Validators.required, Validators.minLength(10)]]
   });
@@ -176,7 +185,7 @@ export class WorkflowListComponent implements OnInit {
   isGeneratingWorkflow = false;
 
   ngOnInit() {
-    this.workflowStore.refresh();
+    this.workflowStore.reset();
   }
 
   generate() {
@@ -204,7 +213,7 @@ export class WorkflowListComponent implements OnInit {
       .pipe(
         finalize(() => {
           this.isGeneratingWorkflow = false;
-          this.workflowStore.refresh();
+          this.workflowStore.refresh({ page: 1 });
         })
       )
       .subscribe();
@@ -238,13 +247,17 @@ export class WorkflowListComponent implements OnInit {
             description: "",
             stages: "Backlog\nIn Progress\nReview\nDone"
           });
-          this.workflowStore.refresh();
+          this.workflowStore.refresh({ page: 1 });
         }
       });
   }
 
   onSearch(value: string) {
     this.workflowStore.setSearch(value);
+  }
+
+  goToPage(page: number) {
+    this.workflowStore.setPage(page);
   }
 
   onStatusChange(status: string) {

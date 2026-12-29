@@ -12,6 +12,7 @@ export interface UserDocument {
   emailVerified: boolean;
   emailVerifiedAt?: Date;
   passwordChangedAt?: Date;
+  bootstrapAdmin?: boolean;
   notificationPreferences?: {
     email: {
       workflowCreated: boolean;
@@ -41,6 +42,8 @@ const userSchema = new Schema<UserDocument>(
     emailVerifiedAt: { type: Date },
     // Access tokens issued before this moment are rejected (set on password reset).
     passwordChangedAt: { type: Date, select: false },
+    // Set only on the workspace's first admin; the unique index means two simultaneous first sign-ups cannot both get it.
+    bootstrapAdmin: { type: Boolean, unique: true, sparse: true, select: false },
     notificationPreferences: {
       email: {
         workflowCreated: { type: Boolean, default: true },
@@ -58,7 +61,7 @@ const userSchema = new Schema<UserDocument>(
     toJSON: {
       // Never serialize the password hash, even when a query explicitly selected it.
       transform: (_doc, ret) => {
-        const { password: _password, passwordChangedAt: _passwordChangedAt, __v: _version, ...safe } = ret;
+        const { password: _password, passwordChangedAt: _passwordChangedAt, bootstrapAdmin: _bootstrapAdmin, __v: _version, ...safe } = ret;
         return safe;
       }
     }

@@ -2,6 +2,7 @@ import { StatusCodes } from "http-status-codes";
 import { Role } from "../constants/roles";
 import { UserRepository } from "../repositories/user.repository";
 import { AppError } from "../utils/AppError";
+import { socketGateway } from "./socketGateway.service";
 
 export class UserService {
   constructor(private readonly userRepository = new UserRepository()) {}
@@ -28,6 +29,7 @@ export class UserService {
     if (!user) {
       throw new AppError(StatusCodes.NOT_FOUND, "User not found");
     }
+    socketGateway.disconnectUser(userId);
     return user;
   }
 }

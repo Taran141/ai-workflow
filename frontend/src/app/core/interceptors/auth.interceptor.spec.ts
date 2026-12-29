@@ -33,7 +33,10 @@ describe("AuthInterceptor", () => {
     authState = TestBed.inject(AuthStateService);
   });
 
-  afterEach(() => httpTesting.verify());
+  afterEach(() => {
+    localStorage.clear();
+    httpTesting.verify();
+  });
 
   it("adds the bearer token when signed in", () => {
     authState.setSession("abc.def.ghi", testUser());
@@ -92,6 +95,25 @@ describe("AuthInterceptor", () => {
     expect(error?.status).toBe(401);
     expect(authState.token).toBeNull();
     expect(router.navigateByUrl).toHaveBeenCalledWith("/auth/login");
+    expect(snackBar.open).toHaveBeenCalled();
+  });
+
+  it("keeps the user signed in when the refresh fails for a temporary reason", () => {
+    for (const temporary of [
+      { status: 429, statusText: "Too Many Requests" },
+      { status: 503, statusText: "Service Unavailable" }
+    ]) {
+      authState.setSession("expired", testUser());
+      let status = 0;
+      http.get("/api/workflows").subscribe({ error: (e: HttpErrorResponse) => (status = e.status) });
+
+      httpTesting.expectOne("/api/workflows").flush({}, unauthorized);
+      httpTesting.expectOne("/api/auth/refresh").flush({}, temporary);
+
+      expect(status).toBe(temporary.status);
+      expect(authState.user).not.toBeNull();
+    }
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
     expect(snackBar.open).toHaveBeenCalled();
   });
 

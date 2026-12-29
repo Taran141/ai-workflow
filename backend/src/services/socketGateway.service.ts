@@ -26,6 +26,18 @@ export class SocketGatewayService {
     }
   }
 
+  /** Stops live updates of a workflow for people who may no longer see it. */
+  removeFromWorkflow(workflowId: string, userIds: string[]) {
+    if (userIds.length) {
+      this.io?.in(userIds.map(userRoom)).socketsLeave(workflowRoom(workflowId));
+    }
+  }
+
+  /** Drops a user's connections; their browser reconnects and gets rooms that match their current role. */
+  disconnectUser(userId: string) {
+    this.io?.in(userRoom(userId)).disconnectSockets();
+  }
+
   emitNotificationCreated(userId: string, payload: unknown) {
     this.emitToUser(userId, SocketEvents.NOTIFICATION_CREATED, payload);
   }
@@ -40,6 +52,11 @@ export class SocketGatewayService {
 
   emitTaskCommentAdded(workflowId: string, payload: unknown) {
     this.emitToWorkflow(workflowId, SocketEvents.TASK_COMMENT_ADDED, payload);
+  }
+
+  /** One emit to all rooms together, so someone who is both a member and a viewer gets it once. */
+  emitWorkflowUpdated(workflowId: string, audienceUserIds: string[], payload: unknown) {
+    this.io?.to([workflowRoom(workflowId), ...audienceUserIds.map(userRoom)]).emit(SocketEvents.WORKFLOW_UPDATED, payload);
   }
 
   /** Sends an activity entry to the people who can see its workflow, plus admins (never to everyone). */

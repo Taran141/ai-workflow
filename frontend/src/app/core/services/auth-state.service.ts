@@ -1,5 +1,5 @@
 import { Injectable } from "@angular/core";
-import { BehaviorSubject } from "rxjs";
+import { BehaviorSubject, filter } from "rxjs";
 import { User } from "../models/auth.models";
 
 const LEGACY_STORAGE_KEYS = ["ai-workflow-token", "ai-workflow-user"];
@@ -15,6 +15,8 @@ export class AuthStateService {
   private accessToken: string | null = null;
   private readonly userSubject = new BehaviorSubject<User | null>(null);
   readonly user$ = this.userSubject.asObservable();
+  /** Emits whenever nobody is signed in (also right away); stores use it to drop the previous user's data. */
+  readonly signedOut$ = this.user$.pipe(filter((user) => !user));
 
   constructor() {
     // Older versions persisted the token in localStorage; remove it.

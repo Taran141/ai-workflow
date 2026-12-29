@@ -11,8 +11,8 @@ const NO_REFRESH_ENDPOINTS = /\/auth\/(login|login-code\/verify|register|refresh
 
 /**
  * Adds the access token to API calls. When a call fails with 401 because the token expired, it refreshes the
- * token once (via the refresh cookie) and retries; if that fails too, the session is over and the user is
- * sent to the login page.
+ * token once (via the refresh cookie) and retries; if the server refuses the refresh, the session is over and
+ * the user is sent to the login page.
  */
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
@@ -32,8 +32,13 @@ export class AuthInterceptor implements HttpInterceptor {
         }
 
         return this.session.refresh().pipe(
-          // Only a failed refresh ends the session; errors from the retried request are passed through as-is.
-          catchError(() => {
+          // Only a refused refresh ends the session; errors from the retried request are passed through as-is.
+          catchError((refreshError: unknown) => {
+            if (refreshError instanceof HttpErrorResponse && ![401, 403].includes(refreshError.status)) {
+              // Rate limit, restart or lost connection: the session is still valid, so a later try can work.
+              this.snackBar.open(refreshError.error?.message ?? "Request failed", "Dismiss", { duration: 3000 });
+              return throwError(() => refreshError);
+            }
             this.expireSession();
             return throwError(() => error);
           }),

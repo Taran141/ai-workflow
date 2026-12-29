@@ -16,6 +16,7 @@ export const DomainEvents = {
 
 export const SocketEvents = {
   WORKFLOW_CREATED: "workflow-created",
+  WORKFLOW_UPDATED: "workflow-updated",
   WORKFLOW_DELETED: "workflow-deleted",
   TASK_UPDATED: "task-updated",
   TASK_COMMENT_ADDED: "task-comment-added",

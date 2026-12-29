@@ -29,6 +29,7 @@ Server emits:
 | Event | Sent to | Payload |
 | --- | --- | --- |
 | `workflow-created` | the workflow's owner and participants | `{ workflowId, actorId }` |
+| `workflow-updated` | the workflow's members and its room, when its status changes | `{ workflowId, status }` |
 | `workflow-deleted` | the workflow's former members and its room | `{ workflowId }` |
 | `task-updated` | the workflow's room | `{ taskId, workflowId, ... }` (`deleted: true` when a task is removed) |
 | `task-comment-added` | the workflow's room | the new comment |

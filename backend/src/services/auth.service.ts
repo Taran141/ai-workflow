@@ -40,15 +40,15 @@ export class AuthService {
 
     // The very first account bootstraps the workspace as its admin; everyone else starts as a regular user
     // and can be promoted by an admin.
-    const role: Role = (await this.userRepository.count()) === 0 ? "admin" : "user";
-    const user = await this.userRepository.create({
+    const account = {
       name: payload.name,
       email: payload.email,
       password: payload.password,
       phone: payload.phone,
-      role,
       emailVerified: false
-    });
+    };
+    const admin = (await this.userRepository.count()) === 0 ? await this.userRepository.createBootstrapAdmin(account) : null;
+    const user = admin ?? (await this.userRepository.create({ ...account, role: "user" }));
 
     await this.sendEmailVerification(user._id.toString(), user.name, user.email);
     return { user, ...(await this.startSession(user, context)) };

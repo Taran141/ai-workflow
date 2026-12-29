@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject } from "@angular/core";
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { Subject, forkJoin, takeUntil } from "rxjs";
@@ -15,6 +15,14 @@ interface TaskCommentsResponse {
 
 interface ActivityResponse {
   items: ActivityItem[];
+}
+
+interface TaskEdit {
+  status: Task["status"];
+  priority: Task["priority"];
+  assignedTo: string;
+  stageName: string;
+  deadline: string;
 }
 
 @Component({
@@ -50,7 +58,7 @@ interface ActivityResponse {
             <option value="completed">Completed</option>
           </select>
         </label>
-        <div class="status-pill" [attr.data-status]="workflow.status">{{ workflow.status }}</div>
+        <div class="status-pill" [attr.data-status]="workflow.status">{{ workflow.status | titlecase }}</div>
       </div>
     </div>
 
@@ -172,7 +180,7 @@ interface ActivityResponse {
               </div>
               <div class="task-chip-group">
                 <span class="status-pill" [attr.data-status]="task.status">{{ taskStatusLabels[task.status] ?? task.status }}</span>
-                <span class="status-pill">{{ task.priority }} priority</span>
+                <span class="status-pill">{{ task.priority | titlecase }} priority</span>
               </div>
             </div>
 
@@ -254,7 +262,7 @@ interface ActivityResponse {
           </div>
         </div>
 
-        <aside id="task-chat" class="surface-card task-chat-panel" *ngIf="selectedTask; else selectTaskState">
+        <aside #chatPanel tabindex="-1" aria-label="Task conversation" class="surface-card task-chat-panel" *ngIf="selectedTask; else selectTaskState">
           <div class="panel-heading">
             <div>
               <h3>{{ selectedTask.title }}</h3>
@@ -274,7 +282,7 @@ interface ActivityResponse {
             <div *ngIf="latestAssignmentSummary"><strong>Latest assignment:</strong> {{ latestAssignmentSummary }}</div>
           </div>
 
-          <div class="task-chat-thread" *ngIf="!commentsLoading; else commentsLoadingState">
+          <div #thread class="task-chat-thread" *ngIf="!commentsLoading; else commentsLoadingState">
             <div class="empty-state compact" *ngIf="selectedTaskComments.length === 0">
               <mat-icon>forum</mat-icon>
               <p>No conversation yet. Add the first update for this task.</p>
@@ -337,6 +345,9 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
   private readonly authState = inject(AuthStateService);
   private readonly userDirectory = inject(UserDirectoryService);
   private readonly fb = inject(FormBuilder);
+  @ViewChild("chatPanel") private chatPanel?: ElementRef<HTMLElement>;
+  @ViewChild("thread") private thread?: ElementRef<HTMLElement>;
+  private chatOpener: Element | null = null;
 
   workflow?: Workflow;
   tasks: Task[] = [];
@@ -347,7 +358,7 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
   commentsLoading = false;
   activityLoading = false;
   isPostingComment = false;
-  taskEdits: Record<string, { status: Task["status"]; priority: Task["priority"]; assignedTo: string; stageName: string; deadline: string }> = {};
+  taskEdits: Record<string, TaskEdit> = {};
   savingTaskIds = new Set<string>();
   isCreatingTask = false;
   showTaskForm = false;
@@ -404,6 +415,15 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
       .subscribe(() => this.load(workflowId));
 
     this.socket
+      .on<{ workflowId: string }>("workflow-updated")
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((event) => {
+        if (event.workflowId === workflowId) {
+          this.load(workflowId);
+        }
+      });
+
+    this.socket
       .on<{ workflowId: string }>("workflow-deleted")
       .pipe(takeUntil(this.destroy$))
       .subscribe((event) => {
@@ -417,7 +437,13 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe((comment) => {
         if (this.selectedTask?._id === comment.taskId) {
+          // Follow the chat, unless this user has scrolled up to read older messages.
+          const list = this.thread?.nativeElement;
+          const atEnd = !list || list.scrollHeight - list.scrollTop - list.clientHeight < 40;
           this.selectedTaskComments = [...this.selectedTaskComments, comment];
+          if (atEnd || comment.authorId === this.authState.user?._id) {
+            this.showNewestComment();
+          }
         }
       });
   }
@@ -494,8 +520,10 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
         deadline: edit.deadline || null
       })
       .subscribe({
-        next: () => {
+        next: (saved) => {
           this.savingTaskIds.delete(task._id);
+          // The saved values are the new starting point, so the reload no longer sees them as unsaved edits.
+          this.tasks = this.tasks.map((item) => (item._id === saved._id ? saved : item));
           this.load(workflowId);
         },
         error: () => {
@@ -509,10 +537,9 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
     this.commentForm.reset({ message: "" });
     this.loadComments(task._id);
     this.loadTaskActivity(task._id);
-    // On narrow screens the chat sits below every task card, so bring it into view.
-    if (window.matchMedia("(max-width: 1024px)").matches) {
-      setTimeout(() => document.getElementById("task-chat")?.scrollIntoView({ block: "start" }));
-    }
+    // The panel comes after every task card in the page, so keyboard and screen reader users are taken to it.
+    this.chatOpener = document.activeElement;
+    setTimeout(() => this.chatPanel?.nativeElement.focus({ preventScroll: true }));
   }
 
   closeConversation() {
@@ -520,6 +547,9 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
     this.selectedTaskComments = [];
     this.selectedTaskActivities = [];
     this.commentForm.reset({ message: "" });
+    if (this.chatOpener instanceof HTMLElement) {
+      this.chatOpener.focus({ preventScroll: true });
+    }
   }
 
   postComment() {
@@ -596,10 +626,21 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
       next: (response) => {
         this.selectedTaskComments = response.items;
         this.commentsLoading = false;
+        this.showNewestComment();
       },
       error: () => {
         this.selectedTaskComments = [];
         this.commentsLoading = false;
+      }
+    });
+  }
+
+  private showNewestComment() {
+    // After Angular has drawn the new message.
+    setTimeout(() => {
+      const list = this.thread?.nativeElement;
+      if (list) {
+        list.scrollTop = list.scrollHeight;
       }
     });
   }
@@ -625,21 +666,33 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
       });
   }
 
+  /** The task as the server has it now, plus the fields this user changed on the card but has not saved yet. */
+  private mergeUnsavedEdit(task: Task): TaskEdit {
+    const latest = this.toEdit(task);
+    const edit = this.taskEdits[task._id];
+    const shown = this.tasks.find((item) => item._id === task._id);
+    if (!edit || !shown) {
+      return latest;
+    }
+    const before = this.toEdit(shown);
+    const unsaved = Object.entries(edit).filter(([field, value]) => value !== before[field as keyof TaskEdit]);
+    return { ...latest, ...Object.fromEntries(unsaved) };
+  }
+
+  private toEdit(task: Task): TaskEdit {
+    return {
+      status: task.status,
+      priority: task.priority,
+      assignedTo: task.assignedTo ?? "",
+      stageName: task.stageName,
+      deadline: task.deadline ? task.deadline.slice(0, 10) : ""
+    };
+  }
+
   private applyWorkflowResponse(workflow: Workflow, tasks: Task[]) {
     this.workflow = workflow;
+    this.taskEdits = Object.fromEntries(tasks.map((task) => [task._id, this.mergeUnsavedEdit(task)]));
     this.tasks = tasks;
-    this.taskEdits = tasks.reduce<
-      Record<string, { status: Task["status"]; priority: Task["priority"]; assignedTo: string; stageName: string; deadline: string }>
-    >((accumulator, task) => {
-      accumulator[task._id] = {
-        status: task.status,
-        priority: task.priority,
-        assignedTo: task.assignedTo ?? "",
-        stageName: task.stageName,
-        deadline: task.deadline ? task.deadline.slice(0, 10) : ""
-      };
-      return accumulator;
-    }, {});
 
     if (this.selectedTask) {
       this.selectedTask = tasks.find((task) => task._id === this.selectedTask?._id);

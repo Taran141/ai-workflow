@@ -36,6 +36,11 @@ export class SocketService {
       this.joinedWorkflows.forEach((workflowId) => this.socket?.emit("workflow:join", workflowId));
     });
 
+    // The server drops connections when the user's role changes; Socket.IO does not reconnect by itself then.
+    this.socket.on("disconnect", (reason) => {
+      if (reason === "io server disconnect") this.socket?.connect();
+    });
+
     // A reconnect after the access token expired is rejected and not retried by Socket.IO itself:
     // refresh the token and try once more.
     this.socket.on("connect_error", (error) => {

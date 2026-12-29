@@ -53,7 +53,7 @@ import { WorkflowStoreService } from "../../core/services/workflow-store.service
               <strong>{{ workflow.title }}</strong>
               <div>{{ workflow.description || 'AI-generated operational workflow' }}</div>
             </div>
-            <div class="status-pill" [attr.data-status]="workflow.status">{{ workflow.status }}</div>
+            <div class="status-pill" [attr.data-status]="workflow.status">{{ workflow.status | titlecase }}</div>
           </a>
         </ng-container>
         <ng-template #loadingState>
@@ -92,7 +92,7 @@ export class DashboardComponent implements OnInit {
   readonly unreadCount$ = this.notificationStore.unreadCount$;
 
   ngOnInit() {
-    this.workflowStore.refresh();
+    this.workflowStore.reset();
     this.notificationStore.loadUnreadCount();
     this.activityStore.load();
   }

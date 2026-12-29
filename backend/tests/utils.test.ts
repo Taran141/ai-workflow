@@ -1,4 +1,5 @@
 import { buildEmailTemplate } from "../src/utils/notificationTemplates";
+import { buildPagination } from "../src/utils/pagination";
 import { escapeHtml, escapeRegex } from "../src/utils/text";
 
 describe("text utils", () => {
@@ -10,6 +11,18 @@ describe("text utils", () => {
     const input = "(a+)+$[.*?]";
     expect(new RegExp(escapeRegex(input)).test(`prefix ${input} suffix`)).toBe(true);
     expect(new RegExp(escapeRegex(input)).test("aaaa")).toBe(false);
+  });
+});
+
+describe("buildPagination", () => {
+  it("falls back to the defaults when page or limit is not a number", () => {
+    expect(buildPagination(NaN, NaN)).toEqual({ page: 1, limit: 10, skip: 0 });
+    expect(buildPagination(Infinity, Infinity)).toEqual({ page: 1, limit: 10, skip: 0 });
+  });
+
+  it("keeps values whole and inside the allowed range", () => {
+    expect(buildPagination(2.9, 20.5)).toEqual({ page: 2, limit: 20, skip: 20 });
+    expect(buildPagination(-3, 5000)).toEqual({ page: 1, limit: 100, skip: 0 });
   });
 });
 

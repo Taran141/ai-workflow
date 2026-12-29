@@ -9,6 +9,7 @@ import { UserRepository } from "../repositories/user.repository";
 import { WorkflowRepository } from "../repositories/workflow.repository";
 import { CreateTaskInput, UpdateTaskInput } from "../validators/task.validator";
 import { AccessService } from "./access.service";
+import { AutomationService } from "./automation.service";
 import { eventBus } from "./eventBus.service";
 
 type Actor = Express.UserPayload;
@@ -21,7 +22,8 @@ export class TaskService {
     private readonly taskCommentRepository = new TaskCommentRepository(),
     private readonly workflowRepository = new WorkflowRepository(),
     private readonly userRepository = new UserRepository(),
-    private readonly accessService = new AccessService()
+    private readonly accessService = new AccessService(),
+    private readonly automationService = new AutomationService()
   ) {}
 
   async list(query: { actor: Actor; workflowId?: string; status?: string; page?: number; limit?: number }) {
@@ -59,6 +61,7 @@ export class TaskService {
       deadline: toDeadline(payload.deadline) ?? undefined,
       createdBy: actor.userId
     });
+    await this.automationService.onWorkAdded(workflow, actor.userId);
 
     eventBus.emit(DomainEvents.TASK_CREATED, {
       taskId: task._id.toString(),
@@ -87,6 +90,9 @@ export class TaskService {
     const task = await this.taskRepository.update(id, changes);
     if (!task) {
       throw new AppError(StatusCodes.NOT_FOUND, "Task not found");
+    }
+    if (existingTask.status === "done" && task.status !== "done") {
+      await this.automationService.onWorkAdded(workflow, actor.userId);
     }
 
     const basePayload = {

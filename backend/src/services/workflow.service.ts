@@ -14,6 +14,7 @@ import { AccessService } from "./access.service";
 import { AiService, GeneratedWorkflow } from "./ai.service";
 import { eventBus } from "./eventBus.service";
 import { NotificationService } from "./notification.service";
+import { socketGateway } from "./socketGateway.service";
 
 type Actor = Express.UserPayload;
 type GeneratedTask = GeneratedWorkflow["stages"][number]["tasks"][number];
@@ -148,6 +149,17 @@ export class WorkflowService {
     const workflow = await this.workflowRepository.update(id, changes);
     if (!workflow) {
       throw new AppError(StatusCodes.NOT_FOUND, "Workflow not found");
+    }
+
+    if (changes.participants) {
+      const kept = changes.participants;
+      const removed = existing.participants.map((participant) => participant.toString()).filter((userId) => !kept.includes(userId));
+      const removedUsers = removed.length ? await this.userRepository.findManyByIds(removed) : [];
+      // Admins may see every workflow, participant or not.
+      socketGateway.removeFromWorkflow(
+        id,
+        removedUsers.filter((user) => user.role !== "admin").map((user) => user._id.toString())
+      );
     }
 
     if (data.status && data.status !== existing.status) {

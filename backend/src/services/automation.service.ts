@@ -1,5 +1,6 @@
 import { AutomationTrigger } from "../constants/automation";
 import { DomainEvents } from "../constants/events";
+import { WorkflowDocument } from "../models/Workflow";
 import { TaskRepository } from "../repositories/task.repository";
 import { WorkflowRepository } from "../repositories/workflow.repository";
 import { unique } from "../utils/text";
@@ -39,18 +40,7 @@ export class AutomationService {
       if (!reason) continue;
 
       if (rule.action === "workflow.complete") {
-        if (workflow.status !== "completed") {
-          await this.workflowRepository.update(workflowId, { status: "completed" });
-          eventBus.emit(DomainEvents.WORKFLOW_STATUS_UPDATED, {
-            workflowId,
-            actorId,
-            title: workflow.title,
-            status: "completed",
-            previousStatus: workflow.status,
-            participants: workflow.participants.map((participant) => participant.toString())
-          });
-          workflow.status = "completed";
-        }
+        if (workflow.status !== "completed") await this.setStatus(workflow, "completed", actorId);
         continue;
       }
 
@@ -74,5 +64,25 @@ export class AutomationService {
         )
       );
     }
+  }
+
+  /** Call when a task is added or reopened: a completed workflow then has work left again. */
+  async onWorkAdded(workflow: WorkflowDocument, actorId: string) {
+    if (workflow.status === "completed") await this.setStatus(workflow, "active", actorId);
+  }
+
+  private async setStatus(workflow: WorkflowDocument, status: WorkflowDocument["status"], actorId?: string) {
+    const workflowId = workflow._id.toString();
+    const previousStatus = workflow.status;
+    await this.workflowRepository.update(workflowId, { status });
+    eventBus.emit(DomainEvents.WORKFLOW_STATUS_UPDATED, {
+      workflowId,
+      actorId,
+      title: workflow.title,
+      status,
+      previousStatus,
+      participants: workflow.participants.map((participant) => participant.toString())
+    });
+    workflow.status = status;
   }
 }

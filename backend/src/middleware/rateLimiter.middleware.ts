@@ -1,6 +1,9 @@
 import rateLimit from "express-rate-limit";
 import { RedisReply, RedisStore } from "rate-limit-redis";
 import { redis } from "../config/redis";
+import { TokenService } from "../services/token.service";
+
+const tokenService = new TokenService();
 
 // With Redis every server shares the counters; otherwise each server would allow the full limit on its own.
 const sharedStore = (name: string) => {
@@ -15,10 +18,20 @@ const sharedStore = (name: string) => {
 
 const tooManyAttempts = { message: "Too many attempts. Please wait a few minutes and try again." };
 
+/** 300 requests per 15 minutes per signed-in user (an office shares one IP), or per IP for everyone else. */
 export const apiRateLimiter = rateLimit({
   store: sharedStore("api"),
   windowMs: 15 * 60 * 1000,
   max: 300,
+  keyGenerator: (req) => {
+    try {
+      // Runs before `authenticate`. The signature is checked, so made-up tokens don't earn a fresh counter.
+      return `user:${tokenService.verify(req.headers.authorization?.replace("Bearer ", "") ?? "").userId}`;
+    } catch {
+      return req.ip ?? "unknown";
+    }
+  },
+  message: { message: "Too many requests. Please wait a few minutes and try again." },
   standardHeaders: true,
   legacyHeaders: false
 });

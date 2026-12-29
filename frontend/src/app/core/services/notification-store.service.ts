@@ -1,7 +1,8 @@
 import { Injectable } from "@angular/core";
-import { BehaviorSubject } from "rxjs";
+import { BehaviorSubject, takeUntil } from "rxjs";
 import { NotificationItem } from "../models/workflow.models";
 import { ApiService } from "./api.service";
+import { AuthStateService } from "./auth-state.service";
 import { SocketService } from "./socket.service";
 
 interface NotificationResponse {
@@ -26,7 +27,16 @@ export class NotificationStoreService {
     isRead?: boolean;
   } = {};
 
-  constructor(private readonly api: ApiService, private readonly socket: SocketService) {
+  constructor(
+    private readonly api: ApiService,
+    private readonly socket: SocketService,
+    private readonly authState: AuthStateService
+  ) {
+    this.authState.signedOut$.subscribe(() => {
+      this.currentQuery = {};
+      this.notificationsSubject.next([]);
+      this.unreadCountSubject.next(0);
+    });
     this.socket.on<NotificationCreatedPayload>("notification-created").subscribe((payload) => {
       this.notificationsSubject.next([payload.notification, ...this.notificationsSubject.value]);
     });
@@ -36,9 +46,12 @@ export class NotificationStoreService {
   }
 
   loadUnreadCount() {
-    this.api.get<{ unreadCount: number }>("/notifications/unread-count").subscribe(({ unreadCount }) => {
-      this.unreadCountSubject.next(unreadCount);
-    });
+    this.api
+      .get<{ unreadCount: number }>("/notifications/unread-count")
+      .pipe(takeUntil(this.authState.signedOut$))
+      .subscribe(({ unreadCount }) => {
+        this.unreadCountSubject.next(unreadCount);
+      });
   }
 
   load(query?: {
@@ -46,7 +59,8 @@ export class NotificationStoreService {
     status?: "PENDING" | "SENT" | "FAILED" | "READ" | "SKIPPED";
     isRead?: boolean;
   }) {
-    this.currentQuery = { ...this.currentQuery, ...query };
+    // Pages call this without a query when they open, and their filters then show "All".
+    this.currentQuery = query ? { ...this.currentQuery, ...query } : {};
     this.api
       .get<NotificationResponse>("/notifications", {
         page: 1,
@@ -55,6 +69,7 @@ export class NotificationStoreService {
         status: this.currentQuery.status,
         isRead: this.currentQuery.isRead
       })
+      .pipe(takeUntil(this.authState.signedOut$))
       .subscribe((response) => {
         this.notificationsSubject.next(response.items);
       });
