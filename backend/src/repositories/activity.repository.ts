@@ -10,6 +10,10 @@ export class ActivityRepository {
     return ActivityLogModel.findOne({ dedupeKey });
   }
 
+  setAudience(workflowId: string, audience: string[]) {
+    return ActivityLogModel.updateMany({ "metadata.workflowId": workflowId }, { audience });
+  }
+
   findMany(filter: FilterQuery<ActivityLogDocument>, skip: number, limit: number) {
     return ActivityLogModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean();
   }

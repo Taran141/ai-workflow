@@ -49,12 +49,12 @@ export const summarizeWorkflowDescription = (prompt: string, generatedDescriptio
 
   const topic = extractWorkflowTopic(prompt);
   const cleanedTopic = topic.replace(/[.?!,:;]+$/, "").trim();
-  return `AI-generated workflow for ${cleanedTopic || "the requested process"}.`;
+  return `Workflow for ${cleanedTopic || "the requested process"}.`;
 };
 
 const buildEmployeeOnboardingWorkflow = () => ({
   title: "Employee onboarding workflow",
-  description: "AI-generated workflow for employee onboarding across documents, access, training, and review milestones.",
+  description: "Workflow for employee onboarding across documents, access, training, and review milestones.",
   stages: [
     {
       name: "Pre-boarding",

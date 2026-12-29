@@ -1,4 +1,6 @@
 import { Component, OnInit, inject } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { Subject, debounceTime } from "rxjs";
 import { ActivityItem } from "../../core/models/workflow.models";
 import { ActivityStoreService } from "../../core/services/activity-store.service";
 
@@ -27,12 +29,19 @@ import { ActivityStoreService } from "../../core/services/activity-store.service
             <option value="">All</option>
             <option value="workflow">Workflow</option>
             <option value="task">Task</option>
+            <option value="user">Person</option>
           </select>
         </label>
         <label class="auth-field search-input workflow-search-field">
-          <span class="auth-label">Entity ID</span>
-          <input class="auth-input" type="text" placeholder="Paste a workflow or task id" (input)="applyEntityId($any($event.target).value)" />
+          <span class="auth-label">Search</span>
+          <input class="auth-input" type="text" placeholder="Workflow, task or person" (input)="search$.next($any($event.target).value)" />
         </label>
+      </div>
+
+      <div class="empty-state" *ngIf="(activities$ | async)?.length === 0">
+        <mat-icon>history</mat-icon>
+        <strong>No activity to show</strong>
+        <p>Nothing has been logged yet, or nothing matches your search.</p>
       </div>
 
       <div class="timeline-item activity-item" *ngFor="let item of activities$ | async">
@@ -49,6 +58,13 @@ import { ActivityStoreService } from "../../core/services/activity-store.service
 export class ActivityComponent implements OnInit {
   private readonly activityStore = inject(ActivityStoreService);
   readonly activities$ = this.activityStore.activities$;
+  readonly search$ = new Subject<string>();
+
+  constructor() {
+    this.search$
+      .pipe(debounceTime(300), takeUntilDestroyed())
+      .subscribe((search) => this.activityStore.load({ search: search.trim() || undefined }));
+  }
 
   ngOnInit() {
     this.activityStore.load();
@@ -56,10 +72,6 @@ export class ActivityComponent implements OnInit {
 
   applyEntityType(entityType: string) {
     this.activityStore.load({ entityType: entityType || undefined });
-  }
-
-  applyEntityId(entityId: string) {
-    this.activityStore.load({ entityId: entityId || undefined });
   }
 
   describeActivity(activity: ActivityItem) {
@@ -86,6 +98,8 @@ export class ActivityComponent implements OnInit {
         return `${actor}${actorRole} deleted task "${taskTitle}"`;
       case "WORKFLOW_DELETED":
         return `${actor}${actorRole} deleted workflow "${workflowTitle}"`;
+      case "USER_ROLE_UPDATED":
+        return `${actor}${actorRole} changed the role of ${activity.metadata?.userName ?? "someone"}`;
       default:
         return activity.action;
     }
@@ -96,6 +110,10 @@ export class ActivityComponent implements OnInit {
       const previousStatus = activity.metadata?.previousStatus ?? "unknown";
       const status = activity.metadata?.status ?? "unknown";
       return `${previousStatus} to ${status}`;
+    }
+
+    if (activity.action === "USER_ROLE_UPDATED") {
+      return `${activity.metadata?.previousRole ?? "unknown"} to ${activity.metadata?.role ?? "unknown"}`;
     }
 
     if (activity.action === "TASK_CREATED" && activity.metadata?.assignedToName) {

@@ -49,6 +49,7 @@ export interface NotificationItem {
   channel: "IN_APP" | "EMAIL" | "SMS";
   status: "PENDING" | "SENT" | "FAILED" | "READ" | "SKIPPED";
   isRead: boolean;
+  metadata?: { workflowId?: string; meetingId?: string };
   createdAt: string;
 }
 
@@ -75,6 +76,9 @@ export interface ActivityItem {
     status?: string;
     previousStatus?: string;
     prompt?: string;
+    userName?: string;
+    role?: string;
+    previousRole?: string;
   };
   createdAt: string;
 }

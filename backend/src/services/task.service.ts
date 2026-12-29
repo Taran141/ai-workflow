@@ -75,7 +75,7 @@ export class TaskService {
   }
 
   async update(id: string, data: UpdateTaskInput, actor: Actor) {
-    const { task: existingTask, workflow } = await this.accessService.getViewableTask(actor, id);
+    const { workflow } = await this.accessService.getViewableTask(actor, id);
     if (data.stageName !== undefined) {
       this.assertStageExists(workflow, data.stageName);
     }
@@ -87,7 +87,8 @@ export class TaskService {
     const changes: Record<string, unknown> = { ...rest };
     if (deadline !== undefined) changes.deadline = toDeadline(deadline);
 
-    const task = await this.taskRepository.update(id, changes);
+    const existingTask = await this.taskRepository.updateReturningPrevious(id, changes);
+    const task = existingTask && (await this.taskRepository.findById(id));
     if (!task) {
       throw new AppError(StatusCodes.NOT_FOUND, "Task not found");
     }

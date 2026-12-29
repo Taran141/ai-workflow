@@ -9,8 +9,10 @@ export const validate = (schema: ZodSchema) => (req: Request, res: Response, nex
     params: req.params
   });
   if (!result.success) {
+    const [issue] = result.error.issues;
+    const field = issue.path.slice(1).join(".");
     return res.status(StatusCodes.BAD_REQUEST).json({
-      message: "Validation failed",
+      message: field ? `Check "${field}": ${issue.message}` : issue.message,
       errors: result.error.flatten()
     });
   }

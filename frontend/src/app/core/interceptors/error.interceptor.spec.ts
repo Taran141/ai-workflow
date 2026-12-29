@@ -34,6 +34,17 @@ describe("ErrorInterceptor", () => {
     expect(snackBar.open).toHaveBeenCalledWith("Workflow not found", "Dismiss", jasmine.any(Object));
   });
 
+  it("does not repeat errors that the sign-in forms show themselves", () => {
+    const fail = (url: string) => {
+      http.post(url, {}).subscribe({ error: () => undefined });
+      httpTesting.expectOne(url).flush({ message: "Too many requests" }, { status: 429, statusText: "Too Many Requests" });
+    };
+    fail("/api/auth/login");
+    expect(snackBar.open).not.toHaveBeenCalled();
+    fail("/api/auth/resend-verification");
+    expect(snackBar.open).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves 401s to the auth interceptor and the sign-in forms", () => {
     http.get("/api/workflows").subscribe({ error: () => undefined });
     httpTesting.expectOne("/api/workflows").flush({ message: "Invalid token" }, { status: 401, statusText: "Unauthorized" });

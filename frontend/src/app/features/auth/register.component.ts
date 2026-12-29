@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from "@angular/common/http";
 import { Component, inject } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
-import { Router } from "@angular/router";
 import { finalize } from "rxjs";
 import { AuthService } from "../../core/services/auth.service";
 
@@ -13,7 +12,7 @@ import { AuthService } from "../../core/services/auth.service";
         <section class="hero-banner surface-card auth-story auth-story-wide">
           <div class="auth-story-glow" aria-hidden="true"></div>
           <div class="auth-story-brand"><span class="auth-mark" aria-hidden="true">AW</span><div class="eyebrow">Set up your workspace</div></div>
-          <h1>Start with one account, then invite the rest of the team.</h1>
+          <h1>Start with one account. Your team joins by signing up.</h1>
           <p>
             Generate workflows, assign work, monitor live progress, and review activity in one place. The first account
             becomes the workspace admin; admins can promote teammates from the People page.
@@ -81,7 +80,7 @@ import { AuthService } from "../../core/services/auth.service";
               <button type="submit" class="primary-action" [disabled]="isSubmitting || form.invalid">
                 {{ isSubmitting ? 'Registering...' : 'Create account' }}
               </button>
-              <a routerLink="/auth/login" class="auth-switch">Already have an account? Sign in</a>
+              <a routerLink="/auth/login" queryParamsHandling="preserve" class="auth-switch">Already have an account? Sign in</a>
             </div>
           </form>
         </section>
@@ -95,7 +94,6 @@ export class RegisterComponent {
   private static readonly phonePattern = /^\+[1-9][0-9\s\-()]{7,20}$/;
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
-  private readonly router = inject(Router);
   isSubmitting = false;
   submitError = "";
 
@@ -133,7 +131,7 @@ export class RegisterComponent {
       })
       .pipe(finalize(() => (this.isSubmitting = false)))
       .subscribe({
-        next: () => this.router.navigateByUrl("/dashboard"),
+        next: () => this.authService.goToReturnUrl(),
         error: (error: HttpErrorResponse) => {
           this.submitError = error.error?.message ?? "Registration failed. Please check your details and try again.";
         }

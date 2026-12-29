@@ -53,6 +53,6 @@ export class VerifyEmailComponent implements OnInit {
 
   private fail(message: string) {
     this.state = "failed";
-    this.errorMessage = `${message} You can request a new link from the banner after signing in.`;
+    this.errorMessage = `${message.replace(/\.?$/, ".")} You can request a new link from the banner after signing in.`;
   }
 }

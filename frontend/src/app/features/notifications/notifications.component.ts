@@ -58,14 +58,17 @@ import { NotificationStoreService } from "../../core/services/notification-store
         <p>Try clearing a filter or wait for the next live event to arrive.</p>
       </div>
 
-      <div class="notification-item" [class.unread]="!item.isRead" *ngFor="let item of notifications$ | async">
-        <strong>{{ item.title }}</strong>
+      <div class="notification-item" [class.unread]="isUnread(item)" *ngFor="let item of notifications$ | async">
+        <strong>
+          <a *ngIf="linkFor(item) as link; else plainTitle" class="row-link" [routerLink]="link" (click)="open(item)">{{ item.title }}</a>
+          <ng-template #plainTitle>{{ item.title }}</ng-template>
+        </strong>
         <div>{{ item.message }}</div>
         <div class="toolbar-actions notification-meta-row" style="margin-top: 10px;">
-          <span class="status-pill">{{ item.channel }}</span>
-          <span class="status-pill" [attr.data-status]="item.status">{{ item.status }}</span>
+          <span class="status-pill">{{ channelLabels[item.channel] }}</span>
+          <span class="status-pill" [attr.data-status]="item.status">{{ item.status | titlecase }}</span>
           <span class="meta-time">{{ item.createdAt | date: 'short' }}</span>
-          <button *ngIf="!item.isRead" mat-button color="primary" (click)="markAsRead(item._id)">Mark as read</button>
+          <button *ngIf="isUnread(item)" mat-button color="primary" (click)="markAsRead(item._id)">Mark as read</button>
           <button mat-button color="warn" (click)="delete(item._id)">Delete</button>
         </div>
       </div>
@@ -76,9 +79,24 @@ export class NotificationsComponent implements OnInit {
   private readonly notificationStore = inject(NotificationStoreService);
   readonly notifications$ = this.notificationStore.notifications$;
   readonly unreadCount$ = this.notificationStore.unreadCount$;
+  readonly channelLabels: Record<NotificationItem["channel"], string> = { IN_APP: "In-app", EMAIL: "Email", SMS: "SMS" };
 
   ngOnInit() {
     this.notificationStore.load();
+  }
+
+  /** Emails and texts are only listed here; the server tracks reading for in-app notifications. */
+  isUnread(item: NotificationItem) {
+    return item.channel === "IN_APP" && !item.isRead;
+  }
+
+  linkFor(item: NotificationItem) {
+    if (item.metadata?.workflowId) return ["/workflows", item.metadata.workflowId];
+    return item.metadata?.meetingId ? ["/meetings"] : null;
+  }
+
+  open(item: NotificationItem) {
+    if (this.isUnread(item)) this.markAsRead(item._id);
   }
 
   markAsRead(id: string) {

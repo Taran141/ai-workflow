@@ -1,5 +1,6 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from "@angular/core";
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, inject } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
+import { MatSnackBar } from "@angular/material/snack-bar";
 import { ActivatedRoute, Router } from "@angular/router";
 import { Subject, forkJoin, takeUntil } from "rxjs";
 import { User } from "../../core/models/auth.models";
@@ -100,7 +101,7 @@ interface TaskEdit {
           <h3>Task Operations</h3>
           <p>Assign owners, adjust priorities, and keep delivery moving without leaving the workflow.</p>
         </div>
-        <div class="status-pill">{{ tasks.length }} tasks</div>
+        <div class="status-pill">{{ tasks.length }} {{ tasks.length === 1 ? 'task' : 'tasks' }}</div>
       </div>
 
       <!-- Phones keep the new-task form folded away until asked for. -->
@@ -181,10 +182,17 @@ interface TaskEdit {
               <div class="task-chip-group">
                 <span class="status-pill" [attr.data-status]="task.status">{{ taskStatusLabels[task.status] ?? task.status }}</span>
                 <span class="status-pill">{{ task.priority | titlecase }} priority</span>
+                <span class="status-pill status-pill-warn" *ngIf="isOverdue(task)">Overdue</span>
               </div>
             </div>
 
-            <div class="grid grid-2 task-edit-grid">
+            <div class="task-facts">
+              <span><strong>Owner:</strong> {{ resolveUserName(task.assignedTo) }}</span>
+              <span><strong>Stage:</strong> {{ task.stageName }}</span>
+              <span><strong>Due:</strong> {{ task.deadline ? (task.deadline | date: 'mediumDate' : 'UTC') : 'No deadline' }}</span>
+            </div>
+
+            <div class="grid grid-2 task-edit-grid" *ngIf="editingTaskIds.has(task._id)">
               <label class="auth-field">
                 <span class="auth-label">Status</span>
                 <select
@@ -243,21 +251,32 @@ interface TaskEdit {
                   [ngModelOptions]="{ standalone: true }"
                 />
               </label>
-
-              <div class="task-meta-card">
-                <div><strong>Owner:</strong> {{ resolveUserName(taskEdits[task._id].assignedTo) }}</div>
-                <div><strong>Stage:</strong> {{ taskEdits[task._id].stageName }}</div>
-                <div><strong>Due:</strong> {{ taskEdits[task._id].deadline ? (taskEdits[task._id].deadline | date: 'mediumDate') : 'No deadline' }}</div>
-              </div>
             </div>
 
             <div class="toolbar-actions">
-              <button class="primary-action task-save-button" type="button" (click)="saveTask(task)" [disabled]="savingTaskIds.has(task._id)">
+              <button
+                class="primary-action task-save-button"
+                type="button"
+                *ngIf="editingTaskIds.has(task._id)"
+                (click)="saveTask(task)"
+                [disabled]="savingTaskIds.has(task._id)"
+              >
                 {{ savingTaskIds.has(task._id) ? 'Saving...' : 'Save changes' }}
+              </button>
+              <button
+                type="button"
+                mat-stroked-button
+                color="primary"
+                [attr.aria-expanded]="editingTaskIds.has(task._id)"
+                [attr.aria-label]="(editingTaskIds.has(task._id) ? 'Close editing ' : 'Edit ') + task.title"
+                (click)="toggleEditing(task)"
+              >
+                {{ editingTaskIds.has(task._id) ? 'Close' : 'Edit' }}
               </button>
               <button type="button" mat-stroked-button color="primary" (click)="openConversation(task)">
                 {{ selectedTask?._id === task._id ? 'Viewing chat' : 'Open chat' }}
               </button>
+              <span class="unsaved-hint" role="status" *ngIf="hasUnsavedEdit(task)">Unsaved changes</span>
             </div>
           </div>
         </div>
@@ -296,7 +315,7 @@ interface TaskEdit {
                   <span>{{ comment.authorRole || 'user' }}</span>
                   <small>{{ comment.createdAt | date: 'short' }}</small>
                 </div>
-                <div>{{ comment.message }}</div>
+                <div class="keep-lines">{{ comment.message }}</div>
               </div>
             </div>
           </div>
@@ -345,6 +364,7 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
   private readonly authState = inject(AuthStateService);
   private readonly userDirectory = inject(UserDirectoryService);
   private readonly fb = inject(FormBuilder);
+  private readonly snackBar = inject(MatSnackBar);
   @ViewChild("chatPanel") private chatPanel?: ElementRef<HTMLElement>;
   @ViewChild("thread") private thread?: ElementRef<HTMLElement>;
   private chatOpener: Element | null = null;
@@ -360,6 +380,7 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
   isPostingComment = false;
   taskEdits: Record<string, TaskEdit> = {};
   savingTaskIds = new Set<string>();
+  editingTaskIds = new Set<string>();
   isCreatingTask = false;
   showTaskForm = false;
   loadFailed = false;
@@ -376,7 +397,8 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
   };
 
   readonly taskForm = this.fb.group({
-    title: ["", [Validators.required, Validators.minLength(2)]],
+    // At least 2 characters, not counting spaces around them (the server trims).
+    title: ["", [Validators.required, Validators.pattern(/\S[\s\S]*\S/)]],
     description: [""],
     assignedTo: [""],
     stageName: ["", [Validators.required]],
@@ -384,7 +406,7 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
     deadline: [""]
   });
   readonly commentForm = this.fb.group({
-    message: ["", [Validators.required, Validators.minLength(1)]]
+    message: ["", [Validators.required, Validators.pattern(/\S/)]]
   });
 
   get canManageWorkflow() {
@@ -399,9 +421,12 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
     forkJoin({
       details: this.api.get<{ workflow: Workflow; tasks: Task[] }>(`/workflows/${workflowId}`),
       users: this.userDirectory.list()
-    }).subscribe(({ details, users }) => {
-      this.users = users;
-      this.applyWorkflowResponse(details.workflow, details.tasks);
+    }).subscribe({
+      next: ({ details, users }) => {
+        this.users = users;
+        this.applyWorkflowResponse(details.workflow, details.tasks);
+      },
+      error: () => (this.loadFailed = true)
     });
 
     this.socket
@@ -428,7 +453,9 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe((event) => {
         if (event.workflowId === workflowId) {
+          this.tasks = []; // Nothing left to save, so leaving needs no question.
           this.router.navigateByUrl("/workflows");
+          this.showMessage("This workflow was deleted.");
         }
       });
 
@@ -482,6 +509,7 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
         next: () => {
           this.isCreatingTask = false;
           this.showTaskForm = false;
+          this.showMessage("Task created.");
           this.taskForm.reset({
             title: "",
             description: "",
@@ -522,6 +550,8 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (saved) => {
           this.savingTaskIds.delete(task._id);
+          this.editingTaskIds.delete(task._id);
+          this.showMessage("Changes saved.");
           // The saved values are the new starting point, so the reload no longer sees them as unsaved edits.
           this.tasks = this.tasks.map((item) => (item._id === saved._id ? saved : item));
           this.load(workflowId);
@@ -530,6 +560,36 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
           this.savingTaskIds.delete(task._id);
         }
       });
+  }
+
+  toggleEditing(task: Task) {
+    if (!this.editingTaskIds.delete(task._id)) {
+      this.editingTaskIds.add(task._id);
+    }
+  }
+
+  hasUnsavedEdit(task: Task) {
+    const saved = this.toEdit(task);
+    return Object.entries(this.taskEdits[task._id] ?? {}).some(([field, value]) => value !== saved[field as keyof TaskEdit]);
+  }
+
+  /** Deadlines are whole days, stored as midnight UTC; the day itself is still in time. */
+  isOverdue(task: Task) {
+    const today = new Date();
+    const localDay = new Date(today.getTime() - today.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+    return !!task.deadline && task.status !== "done" && task.deadline.slice(0, 10) < localDay;
+  }
+
+  /** Route guard. After signing out there is nobody left to save for. */
+  confirmLeave() {
+    return !this.authState.token || !this.tasks.some((task) => this.hasUnsavedEdit(task)) || confirm("Leave without saving your task changes?");
+  }
+
+  @HostListener("window:beforeunload", ["$event"])
+  warnBeforeUnload(event: BeforeUnloadEvent) {
+    if (this.tasks.some((task) => this.hasUnsavedEdit(task))) {
+      event.preventDefault();
+    }
   }
 
   openConversation(task: Task) {
@@ -633,6 +693,10 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
         this.commentsLoading = false;
       }
     });
+  }
+
+  private showMessage(message: string) {
+    this.snackBar.open(message, "Dismiss", { duration: 3000 });
   }
 
   private showNewestComment() {

@@ -98,13 +98,13 @@ describe("data stores", () => {
     const logs = () => httpTesting.expectOne((req) => req.url === "/api/activity-logs");
     activity.load({ entityType: "task" });
     logs().flush({ items: [] });
-    activity.load({ entityId: "t1" });
+    activity.load({ search: "plan" });
     const both = logs();
     expect(both.request.params.get("entityType")).toBe("task");
     both.flush({ items: [] });
     activity.load();
     const opened = logs();
-    expect(opened.request.params.has("entityType") || opened.request.params.has("entityId")).toBeFalse();
+    expect(opened.request.params.has("entityType") || opened.request.params.has("search")).toBeFalse();
     opened.flush({ items: [] });
 
     const notifications = TestBed.inject(NotificationStoreService);

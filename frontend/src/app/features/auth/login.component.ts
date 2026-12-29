@@ -1,7 +1,6 @@
 import { Component, inject } from "@angular/core";
 import { HttpErrorResponse } from "@angular/common/http";
 import { FormBuilder, Validators } from "@angular/forms";
-import { ActivatedRoute, Router } from "@angular/router";
 import { finalize } from "rxjs";
 import { AuthService } from "../../core/services/auth.service";
 
@@ -62,7 +61,7 @@ import { AuthService } from "../../core/services/auth.service";
                 {{ isSubmitting ? 'Signing in...' : 'Sign in' }}
               </button>
               <button type="button" class="auth-switch" (click)="setMode('code')">Email me a sign-in code instead</button>
-              <a routerLink="/auth/register" class="auth-switch">Create an account</a>
+              <a routerLink="/auth/register" queryParamsHandling="preserve" class="auth-switch">Create an account</a>
             </div>
           </form>
 
@@ -110,8 +109,6 @@ import { AuthService } from "../../core/services/auth.service";
 export class LoginComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   mode: "password" | "code" = "password";
   isSubmitting = false;
   submitError = "";
@@ -160,7 +157,7 @@ export class LoginComponent {
       .login(this.form.getRawValue() as { email: string; password: string })
       .pipe(finalize(() => (this.isSubmitting = false)))
       .subscribe({
-        next: () => this.goToReturnUrl(),
+        next: () => this.authService.goToReturnUrl(),
         error: (error: HttpErrorResponse) => {
           this.submitError = error.error?.message ?? "Login failed. Please verify your email and password.";
         }
@@ -203,17 +200,10 @@ export class LoginComponent {
       .loginWithCode(this.codeForm.getRawValue())
       .pipe(finalize(() => (this.isSubmitting = false)))
       .subscribe({
-        next: () => this.goToReturnUrl(),
+        next: () => this.authService.goToReturnUrl(),
         error: (error: HttpErrorResponse) => {
           this.submitError = error.error?.message ?? "That code did not work. Request a new one and try again.";
         }
       });
-  }
-
-  /** Only same-app paths are followed, so a crafted ?returnUrl= cannot send the user to another site. */
-  private goToReturnUrl() {
-    const returnUrl = this.route.snapshot.queryParamMap.get("returnUrl");
-    // Browsers treat "//host" and "/\host" as other sites.
-    this.router.navigateByUrl(returnUrl && /^\/(?![/\\])/.test(returnUrl) ? returnUrl : "/dashboard");
   }
 }

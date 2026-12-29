@@ -30,8 +30,18 @@ export class TaskRepository {
     return TaskModel.countDocuments(filter);
   }
 
-  update(id: string, data: UpdateQuery<TaskDocument>) {
-    return TaskModel.findByIdAndUpdate(id, data, { new: true, runValidators: true });
+  /** Returns the task as it was right before this change, so of several identical requests only one sees a difference. */
+  updateReturningPrevious(id: string, data: UpdateQuery<TaskDocument>) {
+    return TaskModel.findByIdAndUpdate(id, data, { runValidators: true });
+  }
+
+  unassign(workflowId: string, userIds: string[]) {
+    return TaskModel.updateMany({ workflowId, assignedTo: { $in: userIds } }, { $unset: { assignedTo: 1 } });
+  }
+
+  /** Stages outside `stageNames` that tasks are still on. */
+  findOtherStages(workflowId: string, stageNames: string[]) {
+    return TaskModel.distinct("stageName", { workflowId, stageName: { $nin: stageNames } });
   }
 
   delete(id: string) {

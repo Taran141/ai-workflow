@@ -1,7 +1,9 @@
 import { StatusCodes } from "http-status-codes";
+import { DomainEvents } from "../constants/events";
 import { Role } from "../constants/roles";
 import { UserRepository } from "../repositories/user.repository";
 import { AppError } from "../utils/AppError";
+import { eventBus } from "./eventBus.service";
 import { socketGateway } from "./socketGateway.service";
 
 export class UserService {
@@ -25,11 +27,21 @@ export class UserService {
       throw new AppError(StatusCodes.BAD_REQUEST, "You cannot change your own role");
     }
 
-    const user = await this.userRepository.updateRole(userId, role);
+    const existing = await this.userRepository.findById(userId);
+    const user = existing && (await this.userRepository.updateRole(userId, role));
     if (!user) {
       throw new AppError(StatusCodes.NOT_FOUND, "User not found");
     }
     socketGateway.disconnectUser(userId);
+    if (existing.role !== role) {
+      eventBus.emit(DomainEvents.USER_ROLE_UPDATED, {
+        userId,
+        actorId: actor.userId,
+        name: user.name,
+        role,
+        previousRole: existing.role
+      });
+    }
     return user;
   }
 }

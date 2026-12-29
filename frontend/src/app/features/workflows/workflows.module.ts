@@ -6,7 +6,7 @@ import { WorkflowListComponent } from "./workflow-list.component";
 
 const routes: Routes = [
   { path: "", component: WorkflowListComponent },
-  { path: ":id", component: WorkflowDetailsComponent }
+  { path: ":id", component: WorkflowDetailsComponent, canDeactivate: [(page: WorkflowDetailsComponent) => page.confirmLeave()] }
 ];
 
 @NgModule({

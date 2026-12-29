@@ -31,6 +31,11 @@ export class WorkflowRepository {
     return WorkflowModel.findByIdAndUpdate(id, data, { new: true, runValidators: true });
   }
 
+  /** Returns the workflow as it was before, or null when it already had this status. */
+  changeStatus(id: string, status: WorkflowDocument["status"]) {
+    return WorkflowModel.findOneAndUpdate({ _id: id, status: { $ne: status } }, { status });
+  }
+
   addParticipant(id: string, userId: string) {
     return WorkflowModel.updateOne({ _id: id }, { $addToSet: { participants: userId } });
   }

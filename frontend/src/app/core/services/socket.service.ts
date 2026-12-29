@@ -1,5 +1,5 @@
 import { Injectable } from "@angular/core";
-import { Observable } from "rxjs";
+import { BehaviorSubject, Observable } from "rxjs";
 import { io, Socket } from "socket.io-client";
 import { appConfig } from "../config/app-config";
 import { AuthStateService } from "./auth-state.service";
@@ -11,6 +11,8 @@ export class SocketService {
   private readonly listeners = new Map<string, Set<(payload: unknown) => void>>();
   private readonly joinedWorkflows = new Set<string>();
   private retriedAuth = false;
+  private readonly connectedSubject = new BehaviorSubject(false);
+  readonly connected$ = this.connectedSubject.asObservable();
 
   constructor(
     private readonly authState: AuthStateService,
@@ -33,11 +35,13 @@ export class SocketService {
     // Rooms belong to a single server-side connection, so rejoin them after every (re)connect.
     this.socket.on("connect", () => {
       this.retriedAuth = false;
+      this.connectedSubject.next(true);
       this.joinedWorkflows.forEach((workflowId) => this.socket?.emit("workflow:join", workflowId));
     });
 
     // The server drops connections when the user's role changes; Socket.IO does not reconnect by itself then.
     this.socket.on("disconnect", (reason) => {
+      this.connectedSubject.next(false);
       if (reason === "io server disconnect") this.socket?.connect();
     });
 

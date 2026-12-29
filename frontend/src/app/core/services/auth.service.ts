@@ -53,6 +53,13 @@ export class AuthService {
       .subscribe({ error: () => undefined });
   }
 
+  /** Only same-app paths are followed, so a crafted ?returnUrl= cannot send the user to another site. */
+  goToReturnUrl() {
+    const returnUrl: unknown = this.router.parseUrl(this.router.url).queryParams["returnUrl"];
+    // Browsers treat "//host" and "/\host" as other sites.
+    this.router.navigateByUrl(typeof returnUrl === "string" && /^\/(?![/\\])/.test(returnUrl) ? returnUrl : "/dashboard");
+  }
+
   forgotPassword(email: string) {
     return this.api.post<MessageResponse>("/auth/forgot-password", { email });
   }

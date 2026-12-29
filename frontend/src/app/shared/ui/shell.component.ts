@@ -40,6 +40,7 @@ import { NotificationStoreService } from "../../core/services/notification-store
           <a routerLink="/notifications" routerLinkActive="active" class="nav-link">
             <mat-icon>notifications</mat-icon>
             <span>Notifications</span>
+            <span class="nav-badge" *ngIf="unread$ | async as unread" [attr.aria-label]="unread + ' unread'">{{ unread }}</span>
           </a>
           <a routerLink="/users" routerLinkActive="active" class="nav-link">
             <mat-icon>group</mat-icon>

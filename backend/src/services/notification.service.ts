@@ -70,7 +70,11 @@ export class NotificationService {
     if (query.channel) filter.channel = query.channel;
     if (query.type) filter.type = query.type;
     if (query.status) filter.status = query.status;
-    if (typeof query.isRead === "boolean") filter.isRead = query.isRead;
+    if (typeof query.isRead === "boolean") {
+      filter.isRead = query.isRead;
+      // Only in-app notifications can be read, so only they count as unread (as in countUnread).
+      if (!query.channel) filter.channel = "IN_APP";
+    }
 
     const [items, total] = await Promise.all([
       this.notificationRepository.findByUserId(filter, skip, safeLimit),

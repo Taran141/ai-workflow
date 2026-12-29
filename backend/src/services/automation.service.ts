@@ -73,16 +73,16 @@ export class AutomationService {
 
   private async setStatus(workflow: WorkflowDocument, status: WorkflowDocument["status"], actorId?: string) {
     const workflowId = workflow._id.toString();
-    const previousStatus = workflow.status;
-    await this.workflowRepository.update(workflowId, { status });
+    const previous = await this.workflowRepository.changeStatus(workflowId, status);
+    workflow.status = status;
+    if (!previous) return; // Someone else's task finished it at the same moment and has announced it.
     eventBus.emit(DomainEvents.WORKFLOW_STATUS_UPDATED, {
       workflowId,
       actorId,
       title: workflow.title,
       status,
-      previousStatus,
-      participants: workflow.participants.map((participant) => participant.toString())
+      previousStatus: previous.status,
+      participants: previous.participants.map((participant) => participant.toString())
     });
-    workflow.status = status;
   }
 }

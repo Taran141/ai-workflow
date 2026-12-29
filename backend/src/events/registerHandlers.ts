@@ -290,7 +290,7 @@ export const registerEventHandlers = () => {
     await fanOutNotification({
       recipients,
       title: `AI workflow generated: ${String(title ?? workflow?.title ?? "Workflow")}`,
-      message: "Your AI-generated workflow has been prepared and is ready for review.",
+      message: "Your workflow has been generated and is ready for review.",
       type: "AI_WORKFLOW_GENERATED",
       metadata: { workflowId: String(workflowId), prompt },
       emailPreference: "workflowCreated",
@@ -356,9 +356,22 @@ export const registerEventHandlers = () => {
 
     // The workflow no longer exists, so the audience was captured before deletion.
     const audienceUserIds = unique((audience as string[] | undefined) ?? []);
+    await activityService.keepHistoryFor(String(workflowId), audienceUserIds);
     socketGateway.emitToUsers(audienceUserIds, SocketEvents.WORKFLOW_DELETED, { workflowId });
     socketGateway.emitToWorkflow(String(workflowId), SocketEvents.WORKFLOW_DELETED, { workflowId });
     await publishActivity(activity, audienceUserIds);
+  });
+
+  eventBus.on(DomainEvents.USER_ROLE_UPDATED, async ({ userId, actorId, name, role, previousRole }, { eventId }) => {
+    const activity = await activityService.create({
+      actorId,
+      action: "USER_ROLE_UPDATED",
+      entityType: "user",
+      entityId: String(userId),
+      metadata: { userName: name, role, previousRole, ...(await getActorSnapshot(optionalId(actorId))) },
+      dedupeKey: `${eventId}:activity`
+    });
+    await publishActivity(activity, []);
   });
 
   eventBus.on(DomainEvents.TASK_CREATED, async ({ taskId, workflowId, actorId, assignedTo, title }, { eventId }) => {

@@ -8,6 +8,8 @@ export interface ActivityLogDocument {
   entityId: string;
   metadata?: Record<string, unknown>;
   dedupeKey?: string;
+  /** Set when the workflow is deleted: the members who may still see its history. */
+  audience?: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -19,7 +21,8 @@ const activityLogSchema = new Schema<ActivityLogDocument>(
     entityType: { type: String, required: true, index: true },
     entityId: { type: String, required: true, index: true },
     metadata: { type: Schema.Types.Mixed },
-    dedupeKey: { type: String, unique: true, sparse: true, select: false }
+    dedupeKey: { type: String, unique: true, sparse: true, select: false },
+    audience: { type: [String], default: undefined, select: false, index: true }
   },
   { timestamps: true }
 );

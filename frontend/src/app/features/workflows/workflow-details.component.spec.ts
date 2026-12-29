@@ -1,6 +1,7 @@
 import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { provideNoopAnimations } from "@angular/platform-browser/animations";
 import { ActivatedRoute, convertToParamMap, provideRouter } from "@angular/router";
 import { NEVER, Subject } from "rxjs";
 import { Task, Workflow } from "../../core/models/workflow.models";
@@ -52,6 +53,7 @@ describe("WorkflowDetailsComponent", () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: "w1" }) } } },
         {
@@ -103,6 +105,54 @@ describe("WorkflowDetailsComponent", () => {
     workflowUpdated.next({ workflowId: "w1", status: "completed" });
     httpTesting.expectOne("/api/workflows/w1").flush({ workflow: { ...workflow, status: "completed" }, tasks: component.tasks });
     expect(component.workflow?.status).toBe("completed");
+  });
+
+  it("says so when the workflow is not available, instead of showing a blank page", () => {
+    const missing = TestBed.createComponent(WorkflowDetailsComponent);
+    missing.detectChanges();
+    httpTesting.expectOne("/api/users").flush({ items: [] });
+    httpTesting.expectOne("/api/workflows/w1").flush({}, { status: 404, statusText: "Not Found" });
+    missing.detectChanges();
+    expect((missing.nativeElement as HTMLElement).textContent).toContain("This workflow is not available");
+  });
+
+  it("asks before unsaved task edits are lost, but not after signing out", () => {
+    const authState = TestBed.inject(AuthStateService);
+    authState.setSession("token", testUser({ _id: "me" }));
+    const ask = spyOn(window, "confirm").and.returnValue(false);
+    expect(component.confirmLeave()).toBeTrue();
+    expect(ask).not.toHaveBeenCalled();
+
+    component.taskEdits["t2"].stageName = "Other";
+    expect(component.confirmLeave()).toBeFalse();
+    expect(ask).toHaveBeenCalledTimes(1);
+
+    authState.clearSession();
+    expect(component.confirmLeave()).toBeTrue();
+    localStorage.clear();
+  });
+
+  it("marks open tasks overdue only once their deadline day has passed", () => {
+    const now = new Date();
+    const day = (offset: number) => {
+      const date = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + offset));
+      return date.toISOString();
+    };
+    expect(component.isOverdue(task({ deadline: day(-1) }))).toBeTrue();
+    expect(component.isOverdue(task({ deadline: day(0) }))).toBeFalse();
+    expect(component.isOverdue(task({ deadline: day(-1), status: "done" }))).toBeFalse();
+    expect(component.isOverdue(task({}))).toBeFalse();
+  });
+
+  it("does not accept a title or comment of only spaces", () => {
+    component.taskForm.controls.title.setValue("   ");
+    component.commentForm.controls.message.setValue(" \n ");
+    expect(component.taskForm.controls.title.valid).toBeFalse();
+    expect(component.commentForm.valid).toBeFalse();
+    component.taskForm.controls.title.setValue(" ab ");
+    component.commentForm.controls.message.setValue("ok\nthen");
+    expect(component.taskForm.controls.title.valid).toBeTrue();
+    expect(component.commentForm.valid).toBeTrue();
   });
 
   it("opens the chat at the newest message, follows it, and stays put for someone reading older ones", async () => {

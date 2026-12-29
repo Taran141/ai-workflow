@@ -4,7 +4,10 @@ import { UserRepository } from "../repositories/user.repository";
 import { WorkflowRepository } from "../repositories/workflow.repository";
 import { isDuplicateKeyError } from "../utils/mongo";
 import { buildPagination } from "../utils/pagination";
+import { escapeRegex } from "../utils/text";
 import { AccessService } from "./access.service";
+
+const searchedFields = ["workflowTitle", "taskTitle", "actorName", "userName"];
 
 export class ActivityService {
   constructor(
@@ -32,18 +35,39 @@ export class ActivityService {
     }
   }
 
-  async list(query: { actor: Express.UserPayload; entityType?: string; entityId?: string; page?: number; limit?: number }) {
+  /** Lets a deleted workflow's members keep seeing its history. */
+  keepHistoryFor(workflowId: string, audience: string[]) {
+    return this.activityRepository.setAudience(workflowId, audience);
+  }
+
+  async list(query: {
+    actor: Express.UserPayload;
+    entityType?: string;
+    entityId?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) {
     const { skip, page, limit } = buildPagination(query.page, query.limit);
     const filter: Record<string, unknown> = {};
     if (query.entityType) filter.entityType = query.entityType;
     if (query.entityId) filter.entityId = query.entityId;
+    const conditions: Array<Record<string, unknown>> = [];
     const visibleWorkflowIds = await this.accessService.getVisibleWorkflowIds(query.actor);
     if (visibleWorkflowIds) {
-      filter.$or = [
-        { "metadata.workflowId": { $in: visibleWorkflowIds } },
-        { entityType: "workflow", entityId: { $in: visibleWorkflowIds } }
-      ];
+      conditions.push({
+        $or: [
+          { "metadata.workflowId": { $in: visibleWorkflowIds } },
+          { entityType: "workflow", entityId: { $in: visibleWorkflowIds } },
+          { audience: query.actor.userId }
+        ]
+      });
     }
+    if (query.search) {
+      const text = { $regex: escapeRegex(query.search), $options: "i" };
+      conditions.push({ $or: searchedFields.map((field) => ({ [`metadata.${field}`]: text })) });
+    }
+    if (conditions.length) filter.$and = conditions;
     const [items, total] = await Promise.all([
       this.activityRepository.findMany(filter, skip, limit),
       this.activityRepository.count(filter)

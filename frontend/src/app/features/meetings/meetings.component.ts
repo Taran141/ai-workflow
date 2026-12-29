@@ -1,10 +1,12 @@
 import { Component, OnInit, inject } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
 import { MatSnackBar } from "@angular/material/snack-bar";
 import { User } from "../../core/models/auth.models";
-import { Meeting } from "../../core/models/workflow.models";
+import { Meeting, NotificationItem } from "../../core/models/workflow.models";
 import { ApiService } from "../../core/services/api.service";
 import { AuthStateService } from "../../core/services/auth-state.service";
+import { SocketService } from "../../core/services/socket.service";
 import { UserDirectoryService } from "../../core/services/user-directory.service";
 
 // Rooms open 10 minutes early so people can check their camera and mic.
@@ -72,7 +74,7 @@ const JOIN_EARLY_MS = 10 * 60_000;
       <div class="panel-heading">
         <div>
           <h3>Upcoming</h3>
-          <p>Meetings you organize or are invited to.</p>
+          <p>{{ isAdmin ? "Everyone's meetings: admins see all of them." : 'Meetings you organize or are invited to.' }}</p>
         </div>
         <div class="status-pill">{{ meetings.length }} {{ meetings.length === 1 ? 'meeting' : 'meetings' }}</div>
       </div>
@@ -91,9 +93,9 @@ const JOIN_EARLY_MS = 10 * 60_000;
           </div>
           <div class="row-stack">
             <strong>{{ meeting.title }}</strong>
-            <div>{{ meeting.startsAt | date: 'EEE, MMM d, h:mm a' }} · {{ meeting.durationMinutes }} min</div>
+            <div>{{ meeting.startsAt | date: 'EEE, MMM d, y, h:mm a' }} · {{ meeting.durationMinutes }} min</div>
             <small>Organized by {{ nameOf(meeting.createdBy) }} · with {{ attendeeNames(meeting) }}</small>
-            <small *ngIf="meeting.description">{{ meeting.description }}</small>
+            <small class="keep-lines" *ngIf="meeting.description">{{ meeting.description }}</small>
           </div>
         </div>
         <div class="toolbar-actions meeting-actions">
@@ -113,6 +115,7 @@ const JOIN_EARLY_MS = 10 * 60_000;
 export class MeetingsComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly authState = inject(AuthStateService);
+  readonly isAdmin = this.authState.user?.role === "admin";
   private readonly userDirectory = inject(UserDirectoryService);
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
@@ -123,7 +126,8 @@ export class MeetingsComponent implements OnInit {
   isSaving = false;
 
   readonly form = this.fb.nonNullable.group({
-    title: ["", [Validators.required, Validators.minLength(2)]],
+    // At least 2 characters, not counting spaces around them (the server trims).
+    title: ["", [Validators.required, Validators.pattern(/\S[\s\S]*\S/)]],
     startsAt: ["", [Validators.required]],
     durationMinutes: [30],
     attendees: [[] as string[]],
@@ -132,6 +136,16 @@ export class MeetingsComponent implements OnInit {
 
   get invitableUsers() {
     return this.users.filter((user) => user._id !== this.authState.user?._id);
+  }
+
+  constructor() {
+    // Being invited, or a meeting being cancelled, arrives as a notification.
+    inject(SocketService)
+      .on<{ notification: NotificationItem }>("notification-created")
+      .pipe(takeUntilDestroyed())
+      .subscribe(({ notification }) => {
+        if (notification.metadata?.meetingId) this.load();
+      });
   }
 
   ngOnInit() {
@@ -145,6 +159,8 @@ export class MeetingsComponent implements OnInit {
       this.snackBar.open("Pick a start time in the future.", "Dismiss", { duration: 3000 });
       return;
     }
+    const clash = this.findClash(Date.parse(raw.startsAt), raw.durationMinutes);
+    if (clash && !confirm(`You already have "${clash.title}" at that time. Schedule this one too?`)) return;
     this.isSaving = true;
     this.api
       .post<Meeting>("/meetings", {
@@ -160,6 +176,7 @@ export class MeetingsComponent implements OnInit {
           this.isSaving = false;
           this.form.reset();
           this.load();
+          this.snackBar.open("Meeting scheduled.", "Dismiss", { duration: 3000 });
         },
         error: () => (this.isSaving = false)
       });
@@ -167,7 +184,10 @@ export class MeetingsComponent implements OnInit {
 
   cancel(meeting: Meeting) {
     if (!confirm(`Cancel "${meeting.title}"? Everyone invited will be notified.`)) return;
-    this.api.delete<void>(`/meetings/${meeting._id}`).subscribe(() => this.load());
+    this.api.delete<void>(`/meetings/${meeting._id}`).subscribe(() => {
+      this.load();
+      this.snackBar.open("Meeting cancelled.", "Dismiss", { duration: 3000 });
+    });
   }
 
   canCancel(meeting: Meeting) {
@@ -197,6 +217,16 @@ export class MeetingsComponent implements OnInit {
   toggleInvite(userId: string, invited: boolean) {
     const current = this.form.controls.attendees.value.filter((id) => id !== userId);
     this.form.controls.attendees.setValue(invited ? [...current, userId] : current);
+  }
+
+  /** One of this user's own meetings (admins see everyone's) that overlaps the given time. */
+  private findClash(start: number, minutes: number) {
+    const userId = this.authState.user?._id ?? "";
+    return this.meetings.find((meeting) => {
+      const otherStart = Date.parse(meeting.startsAt);
+      const isMine = meeting.createdBy === userId || meeting.attendees.includes(userId);
+      return isMine && otherStart < start + minutes * 60_000 && start < otherStart + meeting.durationMinutes * 60_000;
+    });
   }
 
   private load() {

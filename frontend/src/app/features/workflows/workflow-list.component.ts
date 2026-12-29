@@ -1,5 +1,6 @@
 import { Component, OnInit, inject } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
+import { MatSnackBar } from "@angular/material/snack-bar";
 import { Router } from "@angular/router";
 import { finalize } from "rxjs";
 import { ApiService } from "../../core/services/api.service";
@@ -103,7 +104,7 @@ import { Workflow } from "../../core/models/workflow.models";
       <div class="toolbar-actions workflow-filter-bar">
         <label class="auth-field search-input workflow-search-field">
           <span class="auth-label">Search workflows</span>
-          <input class="auth-input" type="text" placeholder="Search by title or use case" (input)="onSearch($any($event.target).value)" />
+          <input class="auth-input" type="text" placeholder="Search by title" (input)="onSearch($any($event.target).value)" />
         </label>
         <label class="auth-field compact-field">
           <span class="auth-label">Status</span>
@@ -127,15 +128,22 @@ import { Workflow } from "../../core/models/workflow.models";
 
       <div class="empty-state" *ngIf="(workflows$ | async)?.length === 0">
         <mat-icon>auto_awesome_motion</mat-icon>
-        <strong>No workflows yet</strong>
-        <p>Create one manually or generate one from the AI prompt box above.</p>
+        <strong>{{ isFiltered ? 'No workflows match' : 'No workflows yet' }}</strong>
+        <p>{{ isFiltered ? 'Try another title or status.' : 'Create one manually or generate one from the AI prompt box above.' }}</p>
       </div>
 
       <div class="workflow-row workflow-card-row" *ngFor="let workflow of workflows$ | async" (click)="openDetails(workflow)">
         <div class="row-stack">
-          <strong>{{ workflow.title }}</strong>
-          <div>{{ workflow.description || 'Operational workflow ready for execution.' }}</div>
-          <small>{{ workflow.stages.length }} stages | {{ workflow.automationRules.length }} automations</small>
+          <strong *ngIf="workflow._id.startsWith('temp-'); else titleLink">{{ workflow.title }}</strong>
+          <!-- A real link, so the row also works with the keyboard and "open in new tab". -->
+          <ng-template #titleLink>
+            <a class="row-link" [routerLink]="['/workflows', workflow._id]" (click)="$event.stopPropagation()">{{ workflow.title }}</a>
+          </ng-template>
+          <div>{{ workflow.description || 'No description yet.' }}</div>
+          <small>
+            {{ workflow.stages.length }} {{ workflow.stages.length === 1 ? 'stage' : 'stages' }} |
+            {{ workflow.automationRules.length }} {{ workflow.automationRules.length === 1 ? 'automation' : 'automations' }}
+          </small>
         </div>
         <div class="toolbar-actions workflow-row-actions">
           <div class="status-pill" [attr.data-status]="workflow.status">{{ workflow.status | titlecase }}</div>
@@ -168,14 +176,16 @@ export class WorkflowListComponent implements OnInit {
   private readonly workflowStore = inject(WorkflowStoreService);
   private readonly router = inject(Router);
   private readonly authState = inject(AuthStateService);
+  private readonly snackBar = inject(MatSnackBar);
 
   readonly workflows$ = this.workflowStore.workflows$;
   readonly paging$ = this.workflowStore.paging$;
   readonly promptForm = this.fb.group({
-    prompt: ["Create employee onboarding workflow", [Validators.required, Validators.minLength(10)]]
+    prompt: ["Create employee onboarding workflow", [Validators.required, Validators.minLength(10), Validators.pattern(/\S/)]]
   });
   readonly manualForm = this.fb.group({
-    title: ["", [Validators.required, Validators.minLength(3)]],
+    // At least 3 characters, not counting spaces around them (the server trims).
+    title: ["", [Validators.required, Validators.pattern(/\S[\s\S]+\S/)]],
     description: [""],
     stages: ["Backlog\nIn Progress\nReview\nDone", [Validators.required]]
   });
@@ -183,6 +193,12 @@ export class WorkflowListComponent implements OnInit {
   isCreatingManual = false;
   createTab: "ai" | "manual" = "ai";
   isGeneratingWorkflow = false;
+  private search = "";
+  private status = "";
+
+  get isFiltered() {
+    return !!this.search || !!this.status;
+  }
 
   ngOnInit() {
     this.workflowStore.reset();
@@ -216,7 +232,7 @@ export class WorkflowListComponent implements OnInit {
           this.workflowStore.refresh({ page: 1 });
         })
       )
-      .subscribe();
+      .subscribe((workflow) => this.openCreated(workflow));
   }
 
   createManual() {
@@ -241,18 +257,20 @@ export class WorkflowListComponent implements OnInit {
       })
       .pipe(finalize(() => (this.isCreatingManual = false)))
       .subscribe({
-        next: () => {
+        next: (workflow) => {
           this.manualForm.reset({
             title: "",
             description: "",
             stages: "Backlog\nIn Progress\nReview\nDone"
           });
           this.workflowStore.refresh({ page: 1 });
+          this.openCreated(workflow);
         }
       });
   }
 
   onSearch(value: string) {
+    this.search = value;
     this.workflowStore.setSearch(value);
   }
 
@@ -261,6 +279,7 @@ export class WorkflowListComponent implements OnInit {
   }
 
   onStatusChange(status: string) {
+    this.status = status;
     this.workflowStore.setStatus(status || undefined);
   }
 
@@ -286,12 +305,23 @@ export class WorkflowListComponent implements OnInit {
       return;
     }
 
+    if (!confirm(`Delete "${workflow.title}" with all its tasks and comments? This cannot be undone.`)) return;
+
     this.deletingIds.add(workflow._id);
     this.api.delete<void>(`/workflows/${workflow._id}`).pipe(finalize(() => this.deletingIds.delete(workflow._id))).subscribe({
       next: () => {
         this.workflowStore.removeWorkflow(workflow._id);
         this.workflowStore.refresh();
+        this.snackBar.open("Workflow deleted.", "Dismiss", { duration: 3000 });
       }
     });
+  }
+
+  private openCreated(workflow: Workflow) {
+    this.snackBar.open(`"${workflow.title}" is ready.`, "Dismiss", { duration: 3000 });
+    // Generating takes a while: don't pull someone back who has moved on to another page.
+    if (this.router.url === "/workflows") {
+      this.openDetails(workflow);
+    }
   }
 }

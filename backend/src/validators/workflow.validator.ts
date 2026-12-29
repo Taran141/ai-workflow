@@ -13,7 +13,11 @@ const stagesSchema = z
       order: z.number().int().min(0)
     })
   )
-  .max(50);
+  .max(50)
+  .refine(
+    (stages) => new Set(stages.map((stage) => stage.name.toLowerCase())).size === stages.length,
+    "Each stage needs a different name"
+  );
 
 const automationRulesSchema = z
   .array(
@@ -43,7 +47,7 @@ export const updateWorkflowSchema = z.object({
     title: z.string().trim().min(3).max(200).optional(),
     description: z.string().max(2000).optional(),
     status: z.enum(workflowStatuses).optional(),
-    stages: stagesSchema.min(1).optional(),
+    stages: stagesSchema.refine((stages) => stages.length > 0, "Keep at least one stage").optional(),
     automationRules: automationRulesSchema.optional(),
     participants: participantsSchema.optional()
   })

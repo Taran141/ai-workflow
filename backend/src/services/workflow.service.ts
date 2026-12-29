@@ -146,6 +146,13 @@ export class WorkflowService {
       changes.participants = await this.resolveParticipants(data.participants, existing.createdBy.toString());
     }
 
+    if (data.stages) {
+      const [stillUsed] = await this.taskRepository.findOtherStages(id, data.stages.map((stage) => stage.name));
+      if (stillUsed) {
+        throw new AppError(StatusCodes.BAD_REQUEST, `Stage "${stillUsed}" still has tasks. Move them to another stage first.`);
+      }
+    }
+
     const workflow = await this.workflowRepository.update(id, changes);
     if (!workflow) {
       throw new AppError(StatusCodes.NOT_FOUND, "Workflow not found");
@@ -155,6 +162,7 @@ export class WorkflowService {
       const kept = changes.participants;
       const removed = existing.participants.map((participant) => participant.toString()).filter((userId) => !kept.includes(userId));
       const removedUsers = removed.length ? await this.userRepository.findManyByIds(removed) : [];
+      if (removed.length) await this.taskRepository.unassign(id, removed);
       // Admins may see every workflow, participant or not.
       socketGateway.removeFromWorkflow(
         id,
