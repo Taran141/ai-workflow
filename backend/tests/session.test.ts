@@ -86,14 +86,47 @@ describe("sessions, password reset and email verification", () => {
       expect([a.status, b.status]).toEqual([200, 200]);
     });
 
+    // Moves a token's rotation outside the concurrent-refresh grace window.
+    const endGraceWindow = (cookie: string) =>
+      RefreshTokenModel.updateOne({ tokenHash: hashToken(cookie) }, { revokedAt: new Date(Date.now() - 60_000) });
+
     it("revoke the whole session when a replaced token is used again (stolen cookie)", async () => {
       const original = refreshCookieValue(await login("sam@example.com"))!;
       const next = refreshCookieValue(await refreshWith(original))!;
-      // Move the rotation outside the concurrent-refresh grace window.
-      await RefreshTokenModel.updateOne({ tokenHash: hashToken(original) }, { revokedAt: new Date(Date.now() - 60_000) });
+      const latest = refreshCookieValue(await refreshWith(next))!;
+      await endGraceWindow(original);
 
       expect((await refreshWith(original)).status).toBe(401);
+      expect((await refreshWith(latest)).status).toBe(401);
+    });
+
+    it("keep the session when the reply to a refresh never reached the browser", async () => {
+      const original = refreshCookieValue(await login("sam@example.com"))!;
+      await refreshWith(original); // reply lost: the browser still holds `original`
+      await endGraceWindow(original);
+
+      const recovered = await refreshWith(original);
+      expect(recovered.status).toBe(200);
+      expect((await refreshWith(refreshCookieValue(recovered)!)).status).toBe(200);
+    });
+
+    it("revoke the whole session when both the replaced token and its successor turn up", async () => {
+      const original = refreshCookieValue(await login("sam@example.com"))!;
+      const next = refreshCookieValue(await refreshWith(original))!;
+      await endGraceWindow(original);
+      const recovered = refreshCookieValue(await refreshWith(original))!;
+
       expect((await refreshWith(next)).status).toBe(401);
+      expect((await refreshWith(recovered)).status).toBe(401);
+    });
+
+    it("do not come back after logout through a replaced token", async () => {
+      const original = refreshCookieValue(await login("sam@example.com"))!;
+      const next = refreshCookieValue(await refreshWith(original))!;
+      await endGraceWindow(original);
+      await request(server.baseUrl).post("/api/auth/logout").set("Cookie", `${REFRESH_COOKIE}=${next}`);
+
+      expect((await refreshWith(original)).status).toBe(401);
     });
 
     it("are rejected when missing, unknown, or sent from another site", async () => {

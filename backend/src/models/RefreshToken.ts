@@ -1,10 +1,11 @@
 import { Schema, Types, model } from "mongoose";
 
-export const refreshTokenRevokeReasons = ["rotated", "logout", "reuse_detected", "password_reset"] as const;
+export const refreshTokenRevokeReasons = ["rotated", "superseded", "logout", "reuse_detected", "password_reset"] as const;
 
 /**
  * One refresh token per row. All tokens issued from the same login share a `familyId`; each refresh revokes the
- * current token ("rotated") and issues the next one in the family.
+ * current token ("rotated") and issues the next one in the family. "superseded" tokens were issued but their reply
+ * never reached the browser, so nobody should ever present one.
  */
 export interface RefreshTokenDocument {
   _id: string;

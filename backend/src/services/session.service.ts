@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { StatusCodes } from "http-status-codes";
 import { env } from "../config/env";
 import { logger } from "../config/logger";
+import { RefreshTokenDocument } from "../models/RefreshToken";
 import { RefreshTokenRepository } from "../repositories/refreshToken.repository";
 import { AppError } from "../utils/AppError";
 import { generateSecureToken, hashToken } from "../utils/secureToken";
@@ -27,7 +28,8 @@ const sessionExpired = () => new AppError(StatusCodes.UNAUTHORIZED, "Session exp
 
 /**
  * Refresh-token sessions with rotation and reuse detection: every refresh replaces the token, and presenting an
- * already-replaced token (outside the grace window) means it was copied, so the whole session is revoked.
+ * already-replaced token (outside the grace window) means it was copied, so the whole session is revoked. The one
+ * exception is a refresh whose reply never reached the browser; see recoverLostRefresh.
  */
 export class SessionService {
   constructor(private readonly refreshTokens = new RefreshTokenRepository()) {}
@@ -56,8 +58,8 @@ export class SessionService {
     if (record.revokedAt) {
       const concurrentRefresh =
         record.revokedReason === "rotated" && Date.now() - record.revokedAt.getTime() < CONCURRENT_REFRESH_GRACE_MS;
-      if (!concurrentRefresh) {
-        if (record.revokedReason === "rotated") {
+      if (!concurrentRefresh && !(await this.recoverLostRefresh(record))) {
+        if (record.revokedReason === "rotated" || record.revokedReason === "superseded") {
           await this.refreshTokens.revokeFamily(record.familyId, "reuse_detected");
           logger.warn("Refresh token reuse detected; session revoked", { userId: record.userId.toString(), familyId: record.familyId });
         }
@@ -70,6 +72,24 @@ export class SessionService {
 
     const userId = record.userId.toString();
     return { ...(await this.issue(userId, context, record.familyId)), userId };
+  }
+
+  /**
+   * A page closed or reloaded mid-refresh never receives the new cookie, so the browser still holds the replaced one.
+   * That is the case only while the session is active and none of its newer tokens was ever used. Those are superseded:
+   * if one does turn up later, two parties hold this session and it is revoked.
+   */
+  private async recoverLostRefresh(record: RefreshTokenDocument): Promise<boolean> {
+    if (record.revokedReason !== "rotated") return false;
+    const newer = await this.refreshTokens.findNewerInFamily(record);
+    if (newer.some((token) => token.revokedReason === "rotated") || !newer.some((token) => !token.revokedAt)) return false;
+
+    const now = new Date();
+    // Null means another tab recovered first; this request is then an ordinary concurrent refresh.
+    if (await this.refreshTokens.renewRotation(record, now)) {
+      await this.refreshTokens.supersedeOlderThan(record.familyId, now);
+    }
+    return true;
   }
 
   /** Ends the session the token belongs to (every token in its family). */

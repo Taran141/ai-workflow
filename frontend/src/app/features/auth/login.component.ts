@@ -1,7 +1,9 @@
 import { Component, inject } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { HttpErrorResponse } from "@angular/common/http";
 import { FormBuilder, Validators } from "@angular/forms";
-import { finalize } from "rxjs";
+import { filter, finalize, take } from "rxjs";
+import { AuthStateService } from "../../core/services/auth-state.service";
 import { AuthService } from "../../core/services/auth.service";
 
 @Component({
@@ -109,6 +111,7 @@ import { AuthService } from "../../core/services/auth.service";
 export class LoginComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly authState = inject(AuthStateService);
   mode: "password" | "code" = "password";
   isSubmitting = false;
   submitError = "";
@@ -124,6 +127,13 @@ export class LoginComponent {
     email: ["", [Validators.required, Validators.email]],
     code: ["", [Validators.required, Validators.pattern(/^[0-9]{6}$/)]]
   });
+
+  constructor() {
+    // Covers both signing in here and a slow startup session restore that finishes after this page is showing.
+    this.authState.user$
+      .pipe(filter(Boolean), take(1), takeUntilDestroyed())
+      .subscribe(() => this.authService.goToReturnUrl());
+  }
 
   showError(controlName: "email" | "password", errorCode: string) {
     const control = this.form.get(controlName);
@@ -157,7 +167,6 @@ export class LoginComponent {
       .login(this.form.getRawValue() as { email: string; password: string })
       .pipe(finalize(() => (this.isSubmitting = false)))
       .subscribe({
-        next: () => this.authService.goToReturnUrl(),
         error: (error: HttpErrorResponse) => {
           this.submitError = error.error?.message ?? "Login failed. Please verify your email and password.";
         }
@@ -200,7 +209,6 @@ export class LoginComponent {
       .loginWithCode(this.codeForm.getRawValue())
       .pipe(finalize(() => (this.isSubmitting = false)))
       .subscribe({
-        next: () => this.authService.goToReturnUrl(),
         error: (error: HttpErrorResponse) => {
           this.submitError = error.error?.message ?? "That code did not work. Request a new one and try again.";
         }

@@ -34,7 +34,8 @@ export class SessionService {
 
   /**
    * Runs once at startup: signs the user back in if their refresh cookie is still valid. Never rejects.
-   * Skipped when this browser never signed in; gives up after RESTORE_TIMEOUT_MS (the user then sees the login page).
+   * Skipped when this browser never signed in; stops waiting after RESTORE_TIMEOUT_MS. The user then sees
+   * the login page, which moves on by itself if the refresh still succeeds.
    */
   restore(): Promise<void> {
     if (!this.authState.hadSession) return Promise.resolve();
