@@ -130,7 +130,12 @@ export class WorkflowService {
       this.workflowRepository.findMany(filter, skip, limit, sort),
       this.workflowRepository.count(filter)
     ]);
-    return { items, meta: { page, limit, total } };
+    const owners = await this.userRepository.findManyByIds(unique(items.map((item) => item.createdBy.toString())));
+    const ownerNames = new Map(owners.map((owner) => [owner._id.toString(), owner.name]));
+    return {
+      items: items.map((item) => ({ ...item.toJSON(), ownerName: ownerNames.get(item.createdBy.toString()) })),
+      meta: { page, limit, total }
+    };
   }
 
   async getById(id: string, actor: Actor) {

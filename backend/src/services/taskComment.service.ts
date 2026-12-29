@@ -1,17 +1,22 @@
+import { DomainEvents } from "../constants/events";
 import { TaskCommentRepository } from "../repositories/taskComment.repository";
 import { UserRepository } from "../repositories/user.repository";
 import { AccessService } from "./access.service";
+import { eventBus } from "./eventBus.service";
+import { NotificationService } from "./notification.service";
 
 export class TaskCommentService {
   constructor(
     private readonly taskCommentRepository = new TaskCommentRepository(),
     private readonly userRepository = new UserRepository(),
-    private readonly accessService = new AccessService()
+    private readonly accessService = new AccessService(),
+    private readonly notificationService = new NotificationService()
   ) {}
 
   async list(taskId: string, actor: Express.UserPayload) {
     await this.accessService.getViewableTask(actor, taskId);
     const comments = await this.taskCommentRepository.findMany({ taskId });
+    await this.notificationService.markCommentsAsRead(taskId, actor.userId);
     return this.enrichComments(comments);
   }
 
@@ -23,6 +28,12 @@ export class TaskCommentService {
       workflowId: task.workflowId,
       authorId: payload.actor.userId,
       message: payload.message
+    });
+    await this.notificationService.markCommentsAsRead(payload.taskId, payload.actor.userId);
+    eventBus.emit(DomainEvents.TASK_COMMENTED, {
+      taskId: payload.taskId,
+      workflowId: task.workflowId.toString(),
+      actorId: payload.actor.userId
     });
 
     const [enrichedComment] = await this.enrichComments([comment.toObject() as unknown as Record<string, unknown>]);

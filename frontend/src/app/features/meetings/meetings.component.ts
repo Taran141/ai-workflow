@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
 import { MatSnackBar } from "@angular/material/snack-bar";
 import { User } from "../../core/models/auth.models";
-import { Meeting, NotificationItem } from "../../core/models/workflow.models";
+import { Meeting } from "../../core/models/workflow.models";
 import { ApiService } from "../../core/services/api.service";
 import { AuthStateService } from "../../core/services/auth-state.service";
 import { SocketService } from "../../core/services/socket.service";
@@ -52,7 +52,7 @@ const JOIN_EARLY_MS = 10 * 60_000;
           <legend class="auth-label">Invite people</legend>
           <label class="invite-option" *ngFor="let user of invitableUsers">
             <input type="checkbox" [checked]="isInvited(user._id)" (change)="toggleInvite(user._id, $any($event.target).checked)" />
-            <span>{{ user.name }} <small>{{ user.email }}</small></span>
+            <span>{{ user.name }} <small *ngIf="user.email">{{ user.email }}</small></span>
           </label>
           <p class="auth-help" *ngIf="invitableUsers.length === 0">No teammates to invite yet.</p>
         </fieldset>
@@ -115,7 +115,6 @@ const JOIN_EARLY_MS = 10 * 60_000;
 export class MeetingsComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly authState = inject(AuthStateService);
-  readonly isAdmin = this.authState.user?.role === "admin";
   private readonly userDirectory = inject(UserDirectoryService);
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
@@ -134,18 +133,20 @@ export class MeetingsComponent implements OnInit {
     description: [""]
   });
 
+  get isAdmin() {
+    return this.authState.user?.role === "admin";
+  }
+
   get invitableUsers() {
     return this.users.filter((user) => user._id !== this.authState.user?._id);
   }
 
   constructor() {
-    // Being invited, or a meeting being cancelled, arrives as a notification.
+    this.authState.roleChanged$.pipe(takeUntilDestroyed()).subscribe(() => this.load());
     inject(SocketService)
-      .on<{ notification: NotificationItem }>("notification-created")
+      .on("meetings-updated")
       .pipe(takeUntilDestroyed())
-      .subscribe(({ notification }) => {
-        if (notification.metadata?.meetingId) this.load();
-      });
+      .subscribe(() => this.load());
   }
 
   ngOnInit() {

@@ -82,6 +82,7 @@ export class AutomationService {
       title: workflow.title,
       status,
       previousStatus: previous.status,
+      automatic: true, // The actor only finished or added a task, so they get told too.
       participants: previous.participants.map((participant) => participant.toString())
     });
   }

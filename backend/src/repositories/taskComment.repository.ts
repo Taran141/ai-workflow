@@ -10,6 +10,11 @@ export class TaskCommentRepository {
     return TaskCommentModel.find(filter).sort({ createdAt: 1 }).lean();
   }
 
+  async findAuthorIds(taskId: string) {
+    const authorIds = await TaskCommentModel.distinct("authorId", { taskId });
+    return authorIds.map((authorId) => authorId.toString());
+  }
+
   deleteByTaskId(taskId: string) {
     return TaskCommentModel.deleteMany({ taskId });
   }

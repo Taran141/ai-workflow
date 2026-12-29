@@ -126,6 +126,17 @@ export class NotificationService {
     return deleted;
   }
 
+  /** Who has not read the last news about comments on this task yet. */
+  getUserIdsWithUnreadComments(taskId: string) {
+    return this.notificationRepository.findDistinctUserIds({ "metadata.commentedTaskId": taskId, channel: "IN_APP", isRead: false });
+  }
+
+  /** For someone who has the conversation in front of them. While this stays unread, new comments don't notify them. */
+  async markCommentsAsRead(taskId: string, userId: string) {
+    const unread = await this.notificationRepository.findByUserId({ userId, "metadata.commentedTaskId": taskId, channel: "IN_APP", isRead: false }, 0, 20);
+    await Promise.all(unread.map((notification) => this.markAsRead(notification._id.toString(), userId)));
+  }
+
   /** Removes every notification that points at a workflow (used when the workflow is deleted). */
   async deleteForWorkflow(workflowId: string) {
     // Older records stored the id as an ObjectId, newer ones as a string.

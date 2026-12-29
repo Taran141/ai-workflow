@@ -76,6 +76,7 @@ export class WorkflowStoreService {
         this.pagingSubject.next({ page: meta.page, pages: Math.max(1, Math.ceil(meta.total / PAGE_SIZE)) });
       });
 
+    this.authState.roleChanged$.subscribe(() => this.refresh());
     this.socket.on<Workflow>("workflow-created").subscribe(() => this.refresh());
     this.socket.on("task-updated").subscribe(() => this.refresh());
     this.socket.on("workflow-updated").subscribe(() => this.refresh());

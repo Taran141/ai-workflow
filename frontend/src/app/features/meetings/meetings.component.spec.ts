@@ -2,7 +2,7 @@ import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideNoopAnimations } from "@angular/platform-browser/animations";
-import { Subject } from "rxjs";
+import { NEVER, Subject } from "rxjs";
 import { testUser } from "../../../testing/test-user";
 import { Meeting } from "../../core/models/workflow.models";
 import { AuthStateService } from "../../core/services/auth-state.service";
@@ -14,7 +14,7 @@ describe("MeetingsComponent", () => {
   let httpTesting: HttpTestingController;
   let fixture: ComponentFixture<MeetingsComponent>;
   let component: MeetingsComponent;
-  let notified: Subject<unknown>;
+  let changed: Subject<unknown>;
   let ask: jasmine.Spy;
 
   const meeting = (overrides: Partial<Meeting>): Meeting => ({
@@ -36,7 +36,7 @@ describe("MeetingsComponent", () => {
   };
 
   beforeEach(() => {
-    notified = new Subject();
+    changed = new Subject();
     TestBed.configureTestingModule({
       declarations: [MeetingsComponent],
       imports: [SharedModule],
@@ -44,7 +44,7 @@ describe("MeetingsComponent", () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideNoopAnimations(),
-        { provide: SocketService, useValue: { on: () => notified } }
+        { provide: SocketService, useValue: { on: (name: string) => (name === "meetings-updated" ? changed : NEVER) } }
       ]
     });
     TestBed.inject(AuthStateService).setSession("token", testUser({ _id: "me" }));
@@ -74,10 +74,8 @@ describe("MeetingsComponent", () => {
     }
   });
 
-  it("reloads when an invitation arrives, not for other notifications", () => {
-    notified.next({ notification: { metadata: { workflowId: "w1" } } });
-    httpTesting.expectNone((req) => req.url === "/api/meetings");
-    notified.next({ notification: { metadata: { meetingId: "m3" } } });
+  it("reloads when someone schedules or cancels a meeting this person can see", () => {
+    changed.next({ meetingId: "m3" });
     answerList([]);
     expect(component.meetings).toEqual([]);
   });

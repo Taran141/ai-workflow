@@ -1,6 +1,7 @@
 import { DomainEvents, SocketEvents } from "../constants/events";
 import { UserDocument } from "../models/User";
 import { WorkflowDocument } from "../models/Workflow";
+import { TaskCommentRepository } from "../repositories/taskComment.repository";
 import { TaskRepository } from "../repositories/task.repository";
 import { UserRepository } from "../repositories/user.repository";
 import { WorkflowRepository } from "../repositories/workflow.repository";
@@ -21,6 +22,7 @@ const emailService = new EmailService();
 const smsService = new SmsService();
 const workflowRepository = new WorkflowRepository();
 const taskRepository = new TaskRepository();
+const taskCommentRepository = new TaskCommentRepository();
 const userRepository = new UserRepository();
 
 type NotificationType = "WORKFLOW_CREATED" | "AI_WORKFLOW_GENERATED" | "WORKFLOW_STATUS_UPDATED" | "TASK_ASSIGNED" | "TASK_COMPLETED" | "SYSTEM";
@@ -32,6 +34,9 @@ type ActivityActorSnapshot = {
 };
 
 const optionalId = (value: unknown) => (value ? String(value) : undefined);
+
+/** Nobody needs a notification about what they just did themselves. */
+const withoutActor = (userIds: string[], actorId: unknown) => userIds.filter((userId) => userId !== optionalId(actorId));
 
 /** Everyone who can see a workflow: its owner and participants (admins are reached through their own room). */
 const getWorkflowAudience = (
@@ -217,13 +222,16 @@ const getActorSnapshot = async (actorId?: string): Promise<ActivityActorSnapshot
 const getTaskManagerRecipients = async ({
   taskCreatorId,
   workflowCreatorId,
+  assigneeId,
   actorId
 }: {
   taskCreatorId?: string;
   workflowCreatorId?: string;
+  /** Already told that the task is theirs. */
+  assigneeId?: string;
   actorId?: string;
 }) => {
-  const recipientIds = unique([taskCreatorId, workflowCreatorId]).filter((userId) => userId !== actorId);
+  const recipientIds = withoutActor(unique([taskCreatorId, workflowCreatorId]), actorId).filter((userId) => userId !== assigneeId);
   return getUsers(recipientIds);
 };
 
@@ -249,7 +257,7 @@ export const registerEventHandlers = () => {
 
     const workflow = await workflowRepository.findById(String(workflowId));
     const recipientIds = unique((participants as string[] | undefined) ?? workflow?.participants.map((participant) => participant.toString()) ?? []);
-    const recipients = await getUsers(recipientIds);
+    const recipients = await getUsers(withoutActor(recipientIds, actorId));
 
     await fanOutNotification({
       recipients,
@@ -263,7 +271,7 @@ export const registerEventHandlers = () => {
     });
 
     const audience = getWorkflowAudience(workflow, recipientIds);
-    socketGateway.emitToUsers(audience, SocketEvents.WORKFLOW_CREATED, { workflowId, actorId });
+    socketGateway.emitToMembers(audience, SocketEvents.WORKFLOW_CREATED, { workflowId, actorId });
     await publishActivity(activity, audience);
   });
 
@@ -285,7 +293,7 @@ export const registerEventHandlers = () => {
 
     const workflow = await workflowRepository.findById(String(workflowId));
     const recipientIds = unique((participants as string[] | undefined) ?? workflow?.participants.map((participant) => participant.toString()) ?? []);
-    const recipients = await getUsers(recipientIds);
+    const recipients = await getUsers(withoutActor(recipientIds, actorId));
 
     await fanOutNotification({
       recipients,
@@ -299,11 +307,11 @@ export const registerEventHandlers = () => {
     });
 
     const audience = getWorkflowAudience(workflow, recipientIds);
-    socketGateway.emitToUsers(audience, SocketEvents.WORKFLOW_CREATED, { workflowId, actorId });
+    socketGateway.emitToMembers(audience, SocketEvents.WORKFLOW_CREATED, { workflowId, actorId });
     await publishActivity(activity, audience);
   });
 
-  eventBus.on(DomainEvents.WORKFLOW_STATUS_UPDATED, async ({ workflowId, actorId, status, previousStatus, title, participants }, { eventId }) => {
+  eventBus.on(DomainEvents.WORKFLOW_STATUS_UPDATED, async ({ workflowId, actorId, status, previousStatus, title, participants, automatic }, { eventId }) => {
     const actorSnapshot = await getActorSnapshot(optionalId(actorId));
     const activity = await activityService.create({
       actorId,
@@ -323,8 +331,8 @@ export const registerEventHandlers = () => {
     const workflow = await workflowRepository.findById(String(workflowId));
     const recipientIds = unique((participants as string[] | undefined) ?? workflow?.participants.map((participant) => participant.toString()) ?? []);
     const audience = getWorkflowAudience(workflow, recipientIds);
-    socketGateway.emitWorkflowUpdated(String(workflowId), audience, { workflowId, status });
-    const recipients = await getUsers(recipientIds);
+    socketGateway.emitToMembers(audience, SocketEvents.WORKFLOW_UPDATED, { workflowId, status }, String(workflowId));
+    const recipients = await getUsers(automatic ? recipientIds : withoutActor(recipientIds, actorId));
 
     await fanOutNotification({
       recipients,
@@ -357,8 +365,15 @@ export const registerEventHandlers = () => {
     // The workflow no longer exists, so the audience was captured before deletion.
     const audienceUserIds = unique((audience as string[] | undefined) ?? []);
     await activityService.keepHistoryFor(String(workflowId), audienceUserIds);
-    socketGateway.emitToUsers(audienceUserIds, SocketEvents.WORKFLOW_DELETED, { workflowId });
-    socketGateway.emitToWorkflow(String(workflowId), SocketEvents.WORKFLOW_DELETED, { workflowId });
+    socketGateway.emitToMembers(audienceUserIds, SocketEvents.WORKFLOW_DELETED, { workflowId }, String(workflowId));
+    await fanOutNotification({
+      recipients: await getUsers(withoutActor(audienceUserIds, actorId)),
+      title: `Workflow deleted: ${String(title ?? "Workflow")}`,
+      message: `${actorSnapshot.actorName ?? "A teammate"} deleted "${String(title ?? "Workflow")}" with all its tasks.`,
+      type: "SYSTEM",
+      metadata: {},
+      dedupeKey: `${eventId}:members`
+    });
     await publishActivity(activity, audienceUserIds);
   });
 
@@ -402,7 +417,7 @@ export const registerEventHandlers = () => {
 
     if (assignee) {
       await fanOutNotification({
-        recipients: [assignee],
+        recipients: assignee._id.toString() === optionalId(actorId) ? [] : [assignee],
         title: `Task assigned: ${String(title ?? "Task")}`,
         message: "A task has been assigned to you.",
         type: "TASK_ASSIGNED",
@@ -416,6 +431,7 @@ export const registerEventHandlers = () => {
       const managerRecipients = await getTaskManagerRecipients({
         taskCreatorId: task?.createdBy?.toString(),
         workflowCreatorId: workflow?.createdBy?.toString(),
+        assigneeId: optionalId(assignedTo),
         actorId: optionalId(actorId)
       });
 
@@ -476,7 +492,7 @@ export const registerEventHandlers = () => {
 
     if (assignee) {
       await fanOutNotification({
-        recipients: [assignee],
+        recipients: assignee._id.toString() === optionalId(actorId) ? [] : [assignee],
         title: `Task assigned: ${String(title ?? task?.title ?? "Task")}`,
         message: "A task has been assigned to you.",
         type: "TASK_ASSIGNED",
@@ -491,6 +507,7 @@ export const registerEventHandlers = () => {
     const managerRecipients = await getTaskManagerRecipients({
       taskCreatorId: task?.createdBy?.toString(),
       workflowCreatorId: workflow?.createdBy?.toString(),
+      assigneeId: optionalId(assignedTo),
       actorId: optionalId(actorId)
     });
 
@@ -589,7 +606,33 @@ export const registerEventHandlers = () => {
     await publishActivity(activity, getWorkflowAudience(workflow));
   });
 
+  eventBus.on(DomainEvents.TASK_COMMENTED, async ({ taskId, workflowId, actorId }, { eventId }) => {
+    const [actorSnapshot, workflow, task, authorIds, alreadyTold] = await Promise.all([
+      getActorSnapshot(optionalId(actorId)),
+      workflowRepository.findById(String(workflowId)),
+      taskRepository.findById(String(taskId)),
+      taskCommentRepository.findAuthorIds(String(taskId)),
+      notificationService.getUserIdsWithUnreadComments(String(taskId))
+    ]);
+    if (!workflow || !task) return;
+
+    const involved = unique([task.assignedTo?.toString(), task.createdBy?.toString(), ...authorIds]);
+    // One unread notification per task is enough, however long the conversation gets.
+    const users = await getUsers(withoutActor(involved, actorId).filter((userId) => !alreadyTold.includes(userId)));
+    const members = getWorkflowAudience(workflow);
+    await fanOutNotification({
+      // Someone who has left the workflow since can no longer read the conversation.
+      recipients: users.filter((user) => user.role === "admin" || members.includes(user._id.toString())),
+      title: `New comment: ${task.title}`,
+      message: `${actorSnapshot.actorName ?? "A teammate"} commented on "${task.title}" in "${workflow.title}".`,
+      type: "SYSTEM",
+      metadata: { workflowId: String(workflowId), commentedTaskId: String(taskId) },
+      dedupeKey: `${eventId}:comment`
+    });
+  });
+
   eventBus.on(DomainEvents.MEETING_SCHEDULED, async ({ meetingId, actorId, title, startsAt, attendees }, { eventId }) => {
+    socketGateway.emitToMembers([...(attendees as string[]), String(actorId)], SocketEvents.MEETINGS_UPDATED, { meetingId });
     const actorName = (await getActorSnapshot(optionalId(actorId))).actorName ?? "A teammate";
     await fanOutNotification({
       recipients: await getUsers(attendees as string[]),
@@ -603,9 +646,11 @@ export const registerEventHandlers = () => {
   });
 
   eventBus.on(DomainEvents.MEETING_CANCELLED, async ({ meetingId, actorId, title, startsAt, attendees }, { eventId }) => {
+    // The attendees here include the organizer.
+    socketGateway.emitToMembers(attendees as string[], SocketEvents.MEETINGS_UPDATED, { meetingId });
     const actorName = (await getActorSnapshot(optionalId(actorId))).actorName ?? "A teammate";
     await fanOutNotification({
-      recipients: await getUsers((attendees as string[]).filter((userId) => userId !== optionalId(actorId))),
+      recipients: await getUsers(withoutActor(attendees as string[], actorId)),
       title: `Meeting cancelled: ${String(title)}`,
       message: `${actorName} cancelled "${String(title)}".`,
       type: "SYSTEM",

@@ -20,10 +20,13 @@ export class SocketGatewayService {
     this.io?.to(userRoom(userId)).emit(event, payload);
   }
 
-  emitToUsers(userIds: string[], event: string, payload: unknown) {
-    if (userIds.length) {
-      this.io?.to(userIds.map(userRoom)).emit(event, payload);
-    }
+  /**
+   * Reaches members, admins (who may see everything) and, given a workflow, everyone who has it open.
+   * One emit to all rooms together, so nobody gets it twice.
+   */
+  emitToMembers(userIds: string[], event: string, payload: unknown, workflowId?: string) {
+    const rooms = [...userIds.map(userRoom), ADMIN_ROOM, ...(workflowId ? [workflowRoom(workflowId)] : [])];
+    this.io?.to(rooms).emit(event, payload);
   }
 
   /** Stops live updates of a workflow for people who may no longer see it. */
@@ -54,14 +57,9 @@ export class SocketGatewayService {
     this.emitToWorkflow(workflowId, SocketEvents.TASK_COMMENT_ADDED, payload);
   }
 
-  /** One emit to all rooms together, so someone who is both a member and a viewer gets it once. */
-  emitWorkflowUpdated(workflowId: string, audienceUserIds: string[], payload: unknown) {
-    this.io?.to([workflowRoom(workflowId), ...audienceUserIds.map(userRoom)]).emit(SocketEvents.WORKFLOW_UPDATED, payload);
-  }
-
   /** Sends an activity entry to the people who can see its workflow, plus admins (never to everyone). */
   emitActivity(payload: unknown, audienceUserIds: string[]) {
-    this.io?.to([...audienceUserIds.map(userRoom), ADMIN_ROOM]).emit(SocketEvents.ACTIVITY_ADDED, payload);
+    this.emitToMembers(audienceUserIds, SocketEvents.ACTIVITY_ADDED, payload);
   }
 }
 

@@ -15,6 +15,7 @@ export class UserService {
       const json = user.toJSON() as Record<string, unknown>;
       // The directory is for picking assignees; contact details stay private to admins and the user themselves.
       if (viewer.role !== "admin" && user._id.toString() !== viewer.userId) {
+        delete json.email;
         delete json.phone;
         delete json.notificationPreferences;
       }
@@ -31,6 +32,11 @@ export class UserService {
     const user = existing && (await this.userRepository.updateRole(userId, role));
     if (!user) {
       throw new AppError(StatusCodes.NOT_FOUND, "User not found");
+    }
+    // Checked after the change: two admins removing each other at the same moment would both pass a check made before it.
+    if (existing.role === "admin" && role !== "admin" && !(await this.userRepository.hasAdmin())) {
+      await this.userRepository.updateRole(userId, "admin");
+      throw new AppError(StatusCodes.CONFLICT, "The workspace needs at least one admin");
     }
     socketGateway.disconnectUser(userId);
     if (existing.role !== role) {

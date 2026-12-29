@@ -1,7 +1,8 @@
 export interface User {
   _id: string;
   name: string;
-  email: string;
+  /** Missing for other people unless you are an admin. */
+  email?: string;
   phone?: string;
   role: "admin" | "user";
   emailVerified?: boolean;

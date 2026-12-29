@@ -40,9 +40,12 @@ export class SocketService {
     });
 
     // The server drops connections when the user's role changes; Socket.IO does not reconnect by itself then.
+    // Refreshing first brings the new role along.
     this.socket.on("disconnect", (reason) => {
       this.connectedSubject.next(false);
-      if (reason === "io server disconnect") this.socket?.connect();
+      if (reason !== "io server disconnect") return;
+      const reconnect = () => this.socket?.connect();
+      this.session.refresh().subscribe({ next: reconnect, error: reconnect });
     });
 
     // A reconnect after the access token expired is rejected and not retried by Socket.IO itself:

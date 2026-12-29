@@ -53,6 +53,10 @@ export class UserRepository {
     return UserModel.find({ _id: { $in: ids } });
   }
 
+  hasAdmin() {
+    return UserModel.exists({ role: "admin" });
+  }
+
   updateRole(id: string, role: Role) {
     return UserModel.findByIdAndUpdate(id, { role }, { new: true, runValidators: true });
   }

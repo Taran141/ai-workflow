@@ -1,4 +1,5 @@
 import { Component, OnInit, inject } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { MatSnackBar } from "@angular/material/snack-bar";
 import { User } from "../../core/models/auth.models";
 import { AuthStateService } from "../../core/services/auth-state.service";
@@ -33,7 +34,7 @@ import { UserDirectoryService } from "../../core/services/user-directory.service
         <div class="person-avatar" aria-hidden="true">{{ user.name.charAt(0) }}</div>
         <div class="row-stack">
           <strong>{{ user.name }}</strong>
-          <div>{{ user.email }}</div>
+          <div *ngIf="user.email">{{ user.email }}</div>
           <small *ngIf="isAdmin || user._id === currentUserId">{{ user.phone || 'No phone number added' }}</small>
         </div>
         <label class="auth-field compact-field" *ngIf="isAdmin && user._id !== currentUserId; else roleBadge">
@@ -69,6 +70,10 @@ export class UsersComponent implements OnInit {
 
   get currentUserId() {
     return this.authState.user?._id;
+  }
+
+  constructor() {
+    this.authState.roleChanged$.pipe(takeUntilDestroyed()).subscribe(() => this.load());
   }
 
   ngOnInit() {

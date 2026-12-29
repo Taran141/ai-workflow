@@ -143,6 +143,7 @@ import { Workflow } from "../../core/models/workflow.models";
           <small>
             {{ workflow.stages.length }} {{ workflow.stages.length === 1 ? 'stage' : 'stages' }} |
             {{ workflow.automationRules.length }} {{ workflow.automationRules.length === 1 ? 'automation' : 'automations' }}
+            <ng-container *ngIf="workflow.ownerName">| Owner: {{ workflow.ownerName }}</ng-container>
           </small>
         </div>
         <div class="toolbar-actions workflow-row-actions">

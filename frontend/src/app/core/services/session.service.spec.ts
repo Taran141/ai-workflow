@@ -11,6 +11,7 @@ describe("SessionService and AuthStateService", () => {
   let authState: AuthStateService;
 
   beforeEach(() => {
+    localStorage.clear(); // Other specs may leave the signed-in hint behind.
     localStorage.setItem("ai-workflow-token", "old-persisted-token");
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     httpTesting = TestBed.inject(HttpTestingController);

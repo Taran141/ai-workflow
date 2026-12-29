@@ -52,12 +52,14 @@ import { ActivityStoreService } from "../../core/services/activity-store.service
         <div>{{ describeActivityContext(item) }}</div>
         <small>{{ item.createdAt | date: 'medium' }}</small>
       </div>
+      <button *ngIf="hasOlder$ | async" type="button" mat-stroked-button color="primary" (click)="loadOlder()">Show older</button>
     </div>
   `
 })
 export class ActivityComponent implements OnInit {
   private readonly activityStore = inject(ActivityStoreService);
   readonly activities$ = this.activityStore.activities$;
+  readonly hasOlder$ = this.activityStore.hasOlder$;
   readonly search$ = new Subject<string>();
 
   constructor() {
@@ -68,6 +70,10 @@ export class ActivityComponent implements OnInit {
 
   ngOnInit() {
     this.activityStore.load();
+  }
+
+  loadOlder() {
+    this.activityStore.loadOlder();
   }
 
   applyEntityType(entityType: string) {

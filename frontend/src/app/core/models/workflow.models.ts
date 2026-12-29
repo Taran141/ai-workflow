@@ -4,6 +4,8 @@ export interface Workflow {
   description?: string;
   status: "draft" | "active" | "completed";
   createdBy?: string;
+  /** Only in the list. */
+  ownerName?: string;
   participants?: string[];
   stages: Array<{ name: string; order: number }>;
   automationRules: Array<{ trigger: string; action: string }>;

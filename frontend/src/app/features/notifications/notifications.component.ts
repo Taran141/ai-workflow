@@ -72,6 +72,7 @@ import { NotificationStoreService } from "../../core/services/notification-store
           <button mat-button color="warn" (click)="delete(item._id)">Delete</button>
         </div>
       </div>
+      <button *ngIf="hasOlder$ | async" type="button" mat-stroked-button color="primary" (click)="loadOlder()">Show older</button>
     </div>
   `
 })
@@ -79,6 +80,7 @@ export class NotificationsComponent implements OnInit {
   private readonly notificationStore = inject(NotificationStoreService);
   readonly notifications$ = this.notificationStore.notifications$;
   readonly unreadCount$ = this.notificationStore.unreadCount$;
+  readonly hasOlder$ = this.notificationStore.hasOlder$;
   readonly channelLabels: Record<NotificationItem["channel"], string> = { IN_APP: "In-app", EMAIL: "Email", SMS: "SMS" };
 
   ngOnInit() {
@@ -97,6 +99,10 @@ export class NotificationsComponent implements OnInit {
 
   open(item: NotificationItem) {
     if (this.isUnread(item)) this.markAsRead(item._id);
+  }
+
+  loadOlder() {
+    this.notificationStore.loadOlder();
   }
 
   markAsRead(id: string) {

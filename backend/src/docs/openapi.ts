@@ -221,7 +221,7 @@ export const buildOpenApiDocument = () => {
 
   route("get", "/workflows", "Workflows", "List workflows you can see", {
     query: workflowListSchema.shape.query,
-    responses: { 200: json(page(Workflow), "Workflows"), 400: errors[400], 401: errors[401] }
+    responses: { 200: json(page(z.object({ ...Workflow.shape, ownerName: z.string().optional() })), "Workflows"), 400: errors[400], 401: errors[401] }
   });
   route("post", "/workflows", "Workflows", "Create a workflow", {
     body: createWorkflowSchema.shape.body,
@@ -306,8 +306,8 @@ export const buildOpenApiDocument = () => {
     responses: { 200: json(page(Activity), "Activity"), 400: errors[400], 401: errors[401] }
   });
 
-  route("get", "/users", "Users", "Workspace members (phone numbers only for admins and yourself)", {
-    responses: { 200: json(z.object({ items: z.array(User) }), "Users"), 401: errors[401] }
+  route("get", "/users", "Users", "Workspace members (emails and phone numbers only for admins and yourself)", {
+    responses: { 200: json(z.object({ items: z.array(z.object({ ...User.shape, email: User.shape.email.optional() })) }), "Users"), 401: errors[401] }
   });
   route("patch", "/users/{id}/role", "Users", "Change a user's role (admin only, not your own)", {
     params: updateUserRoleSchema.shape.params,

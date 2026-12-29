@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from "@angular/common/http";
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, inject } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
 import { MatSnackBar } from "@angular/material/snack-bar";
@@ -434,6 +435,8 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe(() => this.load(workflowId));
 
+    this.authState.roleChanged$.pipe(takeUntil(this.destroy$)).subscribe(() => this.load(workflowId));
+
     this.socket
       .on("workflow-created")
       .pipe(takeUntil(this.destroy$))
@@ -482,7 +485,15 @@ export class WorkflowDetailsComponent implements OnInit, OnDestroy {
         this.applyWorkflowResponse(response.workflow, response.tasks);
       },
       // The error interceptor already shows the message; this replaces the otherwise blank page.
-      error: () => (this.loadFailed = true)
+      error: (error: HttpErrorResponse) => {
+        this.loadFailed = true;
+        if (error.status === 404) {
+          // Deleted, or no longer visible to this person: nothing on the page can be used any more.
+          this.workflow = undefined;
+          this.tasks = [];
+          this.selectedTask = undefined;
+        }
+      }
     });
   }
 

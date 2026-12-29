@@ -116,6 +116,17 @@ describe("WorkflowDetailsComponent", () => {
     expect((missing.nativeElement as HTMLElement).textContent).toContain("This workflow is not available");
   });
 
+  it("closes the workflow when a role change takes away access to it", () => {
+    const authState = TestBed.inject(AuthStateService);
+    authState.setSession("token", testUser({ _id: "me", role: "admin" }));
+    authState.setSession("token", testUser({ _id: "me", role: "user" }));
+    httpTesting.expectOne("/api/workflows/w1").flush({}, { status: 404, statusText: "Not Found" });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain("This workflow is not available");
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain("Task Operations");
+    localStorage.clear();
+  });
+
   it("asks before unsaved task edits are lost, but not after signing out", () => {
     const authState = TestBed.inject(AuthStateService);
     authState.setSession("token", testUser({ _id: "me" }));

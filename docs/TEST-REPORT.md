@@ -63,7 +63,7 @@ Not tested on screen: password reset (covered by the backend tests), tablet widt
 | 17 | **(Fixed)** Someone removed from a workflow stays assigned to its tasks | Seen | Unassign on removal |
 | 18 | **(Fixed)** Non-admins lose a workflow's whole history once it is deleted | Seen | Store the audience on the log entry |
 | 19 | **(Text fixed)** Admins see everyone's private meetings, with Join links | Seen | Intended (an existing test says so); the page now tells admins that they see everyone's |
-| 20 | Anyone who registers can see every member's email address | Seen | Invite-only sign-up, or hide emails |
+| 20 | **(Fixed)** Anyone who registers can see every member's email address | Seen | Emails are hidden from non-admins, like phone numbers |
 | 21 | SMS can never be sent: it is off by default and nothing can turn it on. Email preferences cannot be changed either. | Code | Add a preferences page and endpoint |
 
 ### Low
@@ -133,6 +133,26 @@ Seven signed-in pages were checked at 320, 375, 768, 1024, 1040, 1280, 1920 and 
 | S12 | Low | Tablets | **(Fixed)** "Create manually" is pressed against the Generate button; its headings are larger than other panel headings | `styles.css:771` | Add space; use the normal size |
 | S13 | Low | Small phones, short laptops | **(Fixed)** Sign-in fields start below the first screen at 320x568; the sign-up button is below it at 1366x650 | `styles.css` auth rules | Shorten the intro |
 
+## Third round: as an admin
+
+A new workspace with one admin and three members, everyone signed in at the same time. All of these were seen in the running app, except A8 (found in the code). All are fixed, each with a test.
+
+| # | Severity | Bug | Fix |
+|---|---|---|---|
+| A1 | High | **(Fixed)** Two admins removing each other at the same moment left the workspace with no admin, and no way back | The change is undone if no admin is left |
+| A2 | High | **(Fixed)** After a role change, open pages kept the old role: "Admin", role menus and Delete buttons that then failed | The page gets the new role at once, says so and reloads its data |
+| A3 | Medium | **(Fixed)** Other people's new, changed or deleted workflows and meetings did not appear live for admins | Admins get those live events too |
+| A4 | Medium | **(Fixed)** Nobody was told when an admin deleted their workflow | The members get a notification |
+| A5 | Medium | **(Fixed)** Activity Logs and Notifications showed only the newest 20 entries | "Show older" button |
+| A6 | Low | **(Fixed)** A workflow owner who is assigned a task got two notifications for it | One is enough |
+| A7 | Low | **(Fixed)** You were notified about your own actions | Skipped, except when an automation rule made the change |
+| A8 | Low | **(Fixed)** With a filter on, Notifications still added new ones that do not match it | The list is asked again from the server |
+
+Two ideas from this round are built too:
+
+- **Comments notify people.** The task's assignee, its creator and everyone who commented before get an in-app notification, if they can still see the workflow. Until they read it, more comments on that task don't add another. Opening or answering the conversation marks it as read.
+- **The workflow list names the owner** of each workflow.
+
 ## What will make production slow
 
 Measured with 2,000 users, 20,000 workflows, 200,000 tasks, 300,000 activity rows and 300,000 notifications.
@@ -167,7 +187,7 @@ The database was on the same machine, so a hosted one will add network time to e
 4. Native `bcrypt`, bulk notifications, background email, AI limit.
 
 **Phase 3: complete**
-1. (Done, except 20 and 21) Bugs 9 to 36 and layout items S1 to S13. Bug 20 needs a decision; 21 needs the preferences page below.
+1. (Done, except 21) Bugs 9 to 36 and layout items S1 to S13. Bug 21 needs the preferences page below.
 2. Task edit and delete, participants, profile and preferences.
 3. Browser tests (Playwright) for: register, generate, complete a task, two users live.
 

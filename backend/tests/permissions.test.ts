@@ -153,17 +153,19 @@ describe("access control", () => {
   });
 
   describe("user directory and roles", () => {
-    it("hides other people's phone numbers from non-admins", async () => {
+    it("hides other people's contact details from non-admins", async () => {
       const res = await server.as(carol.token).get("/users");
       const others = res.body.items.filter((user: { _id: string }) => user._id !== carol.id);
       const self = res.body.items.find((user: { _id: string }) => user._id === carol.id);
-      expect(others.every((user: object) => !("phone" in user))).toBe(true);
+      expect(others.length).toBeGreaterThan(0);
+      expect(others.every((user: object) => !("phone" in user) && !("email" in user))).toBe(true);
       expect(self.phone).toBeTruthy();
+      expect(self.email).toBeTruthy();
     });
 
-    it("shows phone numbers to admins and never passwords", async () => {
+    it("shows contact details to admins and never passwords", async () => {
       const res = await server.as(alice.token).get("/users");
-      expect(res.body.items.every((user: { phone?: string }) => Boolean(user.phone))).toBe(true);
+      expect(res.body.items.every((user: { phone?: string; email?: string }) => Boolean(user.phone && user.email))).toBe(true);
       expect(res.body.items.every((user: object) => !("password" in user))).toBe(true);
     });
 

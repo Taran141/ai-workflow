@@ -140,7 +140,9 @@ describe("workflows and tasks", () => {
       expect(unreadAfter).toBe(
         notifications.body.items.filter((item: { channel: string; isRead: boolean }) => item.channel === "IN_APP" && !item.isRead).length
       );
-      expect(unreadAfter).toBeLessThan(unreadBefore);
+      // Everything about the workflow is gone, except the news that it was deleted.
+      const titles = notifications.body.items.map((item: { title: string }) => item.title);
+      expect(titles.filter((title: string) => title.includes("Cascade"))).toEqual(["Workflow deleted: Cascade"]);
     });
   });
 

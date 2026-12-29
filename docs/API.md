@@ -28,9 +28,10 @@ Server emits:
 
 | Event | Sent to | Payload |
 | --- | --- | --- |
-| `workflow-created` | the workflow's owner and participants | `{ workflowId, actorId }` |
-| `workflow-updated` | the workflow's members and its room, when its status changes | `{ workflowId, status }` |
-| `workflow-deleted` | the workflow's former members and its room | `{ workflowId }` |
+| `workflow-created` | the workflow's owner and participants, and admins | `{ workflowId, actorId }` |
+| `workflow-updated` | the workflow's members, its room and admins, when its status changes | `{ workflowId, status }` |
+| `workflow-deleted` | the workflow's former members, its room and admins | `{ workflowId }` |
+| `meetings-updated` | the organizer, attendees and admins, when a meeting is scheduled or cancelled | `{ meetingId }` |
 | `task-updated` | the workflow's room | `{ taskId, workflowId, ... }` (`deleted: true` when a task is removed) |
 | `task-comment-added` | the workflow's room | the new comment |
 | `activity-added` | the workflow's members and admins | the activity entry |
