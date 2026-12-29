@@ -7,7 +7,7 @@ import { logger } from "../config/logger";
 import { buildFallbackWorkflow } from "../utils/aiWorkflowFallback";
 
 const AI_REQUEST_TIMEOUT_MS = 30_000;
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 const workflowSystemPrompt = `
 You are an enterprise workflow automation engine.
@@ -173,7 +173,12 @@ export class AiService {
       { timeout: AI_REQUEST_TIMEOUT_MS }
     );
 
-    const result = await model.generateContent(`${workflowSystemPrompt}\n\nUser prompt: ${prompt}`);
+    const generate = () => model.generateContent(`${workflowSystemPrompt}\n\nUser prompt: ${prompt}`);
+    // Gemini answers 503 during short demand spikes; retry once, as the OpenAI client does.
+    const result = await generate().catch((error) => {
+      if (error?.status !== 503) throw error;
+      return generate();
+    });
     const content = result.response.text();
     if (!content) {
       throw new Error("Gemini returned an empty response");

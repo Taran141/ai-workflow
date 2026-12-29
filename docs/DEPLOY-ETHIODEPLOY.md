@@ -44,7 +44,8 @@ EthioDeploy publishes no fixed outgoing IP, so the long database password is wha
    | `JWT_SECRET` | a long random string, e.g. the output of `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
    | `FRONTEND_URL` | your Netlify address, e.g. `https://your-site.netlify.app` (no trailing slash) |
    | `TRUST_PROXY` | `2` to start with; see step 5 |
-   | `GEMINI_API_KEY`, `EMAIL_USER`, `EMAIL_PASS` | optional, see [DEPLOY.md](DEPLOY.md#2-optional-keys) |
+   | `GEMINI_API_KEY` | optional, see [DEPLOY.md](DEPLOY.md#2-optional-keys) |
+   | `EMAIL_USER`, `BREVO_API_KEY` | optional, for email: a sender address verified in [Brevo](https://www.brevo.com) (free plan) and a Brevo API key. Gmail's `EMAIL_PASS` does not work here: connections to Gmail's mail server time out |
 
    Do not set `PORT` (EthioDeploy sets it), `REDIS_URL` or `STATIC_DIR`.
 5. Deploy. `https://<project>.ethiodeploy.app/api/health` should answer `{"status":"ok"}`, and

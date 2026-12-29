@@ -65,6 +65,21 @@ describe("AiService", () => {
     expect(result.stages.length).toBeGreaterThan(0);
   });
 
+  it("retries Gemini once when it is overloaded, and only then", async () => {
+    const generateContent = jest.fn();
+    const service = new AiService();
+    Object.assign(service, { geminiClient: { getGenerativeModel: () => ({ generateContent }) } });
+    const answer = { response: { text: () => JSON.stringify({ title: "Refunds", stages: [{ name: "Intake", order: 1, tasks: [] }] }) } };
+
+    generateContent.mockRejectedValueOnce(Object.assign(new Error("overloaded"), { status: 503 })).mockResolvedValueOnce(answer);
+    expect((await service.generateWorkflow("Handle refund requests")).title).toBe("Refunds");
+    expect(generateContent).toHaveBeenCalledTimes(2);
+
+    generateContent.mockReset().mockRejectedValue(Object.assign(new Error("model not found"), { status: 404 }));
+    await service.generateWorkflow("Handle refund requests");
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
   it("uses the template when no provider is configured", async () => {
     const result = await new AiService().generateWorkflow("Create employee onboarding workflow");
     expect(result.stages.length).toBeGreaterThan(0);

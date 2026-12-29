@@ -29,6 +29,8 @@ const envSchema = z.object({
   REDIS_URL: z.string().optional(),
   EMAIL_USER: z.string().email().optional(),
   EMAIL_PASS: z.string().optional(),
+  // Sends email over HTTPS instead of Gmail SMTP, from EMAIL_USER.
+  BREVO_API_KEY: z.string().optional(),
   TWILIO_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_PHONE: z.string().optional()

@@ -15,6 +15,7 @@ for (const key of [
   "GEMINI_MODEL",
   "EMAIL_USER",
   "EMAIL_PASS",
+  "BREVO_API_KEY",
   "TWILIO_SID",
   "TWILIO_AUTH_TOKEN",
   "TWILIO_PHONE",
