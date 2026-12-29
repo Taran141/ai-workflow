@@ -18,6 +18,7 @@ export interface UserDocument {
       workflowCreated: boolean;
       taskAssigned: boolean;
       taskCompleted: boolean;
+      meetings: boolean;
     };
     sms: {
       taskAssigned: boolean;
@@ -48,7 +49,8 @@ const userSchema = new Schema<UserDocument>(
       email: {
         workflowCreated: { type: Boolean, default: true },
         taskAssigned: { type: Boolean, default: true },
-        taskCompleted: { type: Boolean, default: true }
+        taskCompleted: { type: Boolean, default: true },
+        meetings: { type: Boolean, default: true }
       },
       sms: {
         taskAssigned: { type: Boolean, default: false },

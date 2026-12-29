@@ -1,3 +1,5 @@
+import { UserModel } from "../src/models/User";
+import { EmailService } from "../src/services/email.service";
 import { TestServer, TestUser, settleEvents, startTestServer } from "./helpers/testServer";
 
 describe("meetings", () => {
@@ -51,6 +53,37 @@ describe("meetings", () => {
     await settleEvents();
     const inbox = await server.as(carol.token).get("/notifications");
     expect(inbox.body.items.map((item: { title: string }) => item.title)).toContain("Meeting cancelled: Private sync");
+  });
+
+  it("emails the invite and the cancellation, only to confirmed addresses that want them", async () => {
+    const erin = await server.register("Erin");
+    await UserModel.updateOne({ _id: carol.id }, { emailVerified: true });
+    await UserModel.updateOne({ _id: erin.id }, { emailVerified: true, "notificationPreferences.email.meetings": false });
+    const send = jest.spyOn(EmailService.prototype, "send").mockResolvedValue({ skipped: false, messageId: "m1" });
+
+    try {
+      // Dave never confirmed his address and Erin opted out, so only Carol gets email.
+      const created = await server.as(bob.token).post("/meetings", {
+        title: "Plan <b>Q1</b>",
+        startsAt: "2099-01-05T15:30:00Z",
+        attendees: [carol.id, dave.id, erin.id]
+      });
+      await settleEvents();
+      expect(send).toHaveBeenCalledTimes(1);
+      const invite = send.mock.calls[0][0];
+      expect(invite).toMatchObject({ to: "carol@example.com", subject: "Meeting invitation: Plan <b>Q1</b>" });
+      expect(invite.text).toMatch(/Bob invited you to .* January 5, 2099 at 3:30\sPM UTC \(30 minutes\)/);
+      expect(invite.text).toContain(created.body.joinUrl);
+      expect(invite.html).toContain(`href="${created.body.joinUrl}"`);
+      expect(invite.html).not.toContain("<b>Q1");
+
+      await server.as(bob.token).delete(`/meetings/${created.body._id}`);
+      await settleEvents();
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(send.mock.calls[1][0]).toMatchObject({ to: "carol@example.com", subject: "Meeting cancelled: Plan <b>Q1</b>" });
+    } finally {
+      send.mockRestore();
+    }
   });
 
   it("rejects past start times and unknown attendees", async () => {

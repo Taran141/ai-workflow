@@ -1,3 +1,4 @@
+import { env } from "../config/env";
 import { DomainEvents, SocketEvents } from "../constants/events";
 import { UserDocument } from "../models/User";
 import { WorkflowDocument } from "../models/Workflow";
@@ -12,7 +13,8 @@ import { eventBus } from "../services/eventBus.service";
 import { NotificationService } from "../services/notification.service";
 import { SmsService } from "../services/sms.service";
 import { socketGateway } from "../services/socketGateway.service";
-import { buildEmailTemplate, buildSmsTemplate } from "../utils/notificationTemplates";
+import { EmailContent } from "../utils/authEmailTemplates";
+import { buildEmailTemplate, buildMeetingCancelledEmail, buildMeetingInviteEmail, buildSmsTemplate } from "../utils/notificationTemplates";
 import { unique } from "../utils/text";
 
 const activityService = new ActivityService();
@@ -26,6 +28,8 @@ const taskCommentRepository = new TaskCommentRepository();
 const userRepository = new UserRepository();
 
 type NotificationType = "WORKFLOW_CREATED" | "AI_WORKFLOW_GENERATED" | "WORKFLOW_STATUS_UPDATED" | "TASK_ASSIGNED" | "TASK_COMPLETED" | "SYSTEM";
+
+type EmailPreference = "workflowCreated" | "taskAssigned" | "taskCompleted" | "meetings";
 
 type ActivityActorSnapshot = {
   actorId?: string;
@@ -50,7 +54,7 @@ const getWorkflowAudience = (
   ]);
 
 // Only email confirmed addresses, so the app never mails someone who did not sign up.
-const canSendEmail = (user: UserDocument, preference: "workflowCreated" | "taskAssigned" | "taskCompleted") =>
+const canSendEmail = (user: UserDocument, preference: EmailPreference) =>
   Boolean(user.email && user.emailVerified !== false && user.notificationPreferences?.email?.[preference] !== false);
 
 const canSendSms = (user: UserDocument, preference: "taskAssigned" | "workflowStatusUpdated") =>
@@ -62,6 +66,7 @@ const deliverEmail = async ({
   message,
   type,
   actorName,
+  email,
   dedupeKey
 }: {
   user: UserDocument;
@@ -69,6 +74,7 @@ const deliverEmail = async ({
   message: string;
   type: NotificationType;
   actorName?: string;
+  email?: EmailContent;
   dedupeKey: string;
 }) => {
   const notification = await notificationService.create({
@@ -86,7 +92,7 @@ const deliverEmail = async ({
   }
 
   try {
-    const emailTemplate = buildEmailTemplate({ title, message, type, actorName });
+    const emailTemplate = email ?? buildEmailTemplate({ title, message, type, actorName });
     const result = await emailService.send({
       to: user.email,
       ...emailTemplate
@@ -155,6 +161,7 @@ const fanOutNotification = async ({
   type,
   metadata,
   emailPreference,
+  email,
   smsPreference,
   actorName,
   dedupeKey
@@ -164,7 +171,9 @@ const fanOutNotification = async ({
   message: string;
   type: NotificationType;
   metadata: Record<string, unknown>;
-  emailPreference?: "workflowCreated" | "taskAssigned" | "taskCompleted";
+  emailPreference?: EmailPreference;
+  /** Sent instead of the general template built from the title and message. */
+  email?: EmailContent;
   smsPreference?: "taskAssigned" | "workflowStatusUpdated";
   actorName?: string;
   /** Unique per event + fan-out; combined with user and channel so retries never notify twice. */
@@ -186,7 +195,7 @@ const fanOutNotification = async ({
       ];
 
       if (emailPreference && canSendEmail(user, emailPreference)) {
-        deliveries.push(deliverEmail({ user, title, message, type, actorName, dedupeKey: `${userKey}:EMAIL` }));
+        deliveries.push(deliverEmail({ user, title, message, type, actorName, email, dedupeKey: `${userKey}:EMAIL` }));
       }
 
       if (smsPreference && canSendSms(user, smsPreference)) {
@@ -631,7 +640,7 @@ export const registerEventHandlers = () => {
     });
   });
 
-  eventBus.on(DomainEvents.MEETING_SCHEDULED, async ({ meetingId, actorId, title, startsAt, attendees }, { eventId }) => {
+  eventBus.on(DomainEvents.MEETING_SCHEDULED, async ({ meetingId, actorId, title, startsAt, durationMinutes, joinUrl, attendees }, { eventId }) => {
     socketGateway.emitToMembers([...(attendees as string[]), String(actorId)], SocketEvents.MEETINGS_UPDATED, { meetingId });
     const actorName = (await getActorSnapshot(optionalId(actorId))).actorName ?? "A teammate";
     await fanOutNotification({
@@ -641,6 +650,15 @@ export const registerEventHandlers = () => {
       message: `${actorName} invited you to "${String(title)}". Open Meetings to see the time and join.`,
       type: "SYSTEM",
       metadata: { meetingId, startsAt },
+      emailPreference: "meetings",
+      email: buildMeetingInviteEmail({
+        title: String(title),
+        actorName,
+        startsAt: String(startsAt),
+        meetingsUrl: `${env.FRONTEND_URL}/meetings`,
+        durationMinutes: Number(durationMinutes),
+        joinUrl: String(joinUrl)
+      }),
       dedupeKey: `${eventId}:attendees`
     });
   });
@@ -655,6 +673,13 @@ export const registerEventHandlers = () => {
       message: `${actorName} cancelled "${String(title)}".`,
       type: "SYSTEM",
       metadata: { meetingId, startsAt },
+      emailPreference: "meetings",
+      email: buildMeetingCancelledEmail({
+        title: String(title),
+        actorName,
+        startsAt: String(startsAt),
+        meetingsUrl: `${env.FRONTEND_URL}/meetings`
+      }),
       dedupeKey: `${eventId}:attendees`
     });
   });

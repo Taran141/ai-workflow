@@ -56,6 +56,8 @@ export class MeetingService {
       actorId: actor.userId,
       title: meeting.title,
       startsAt: meeting.startsAt.toISOString(),
+      durationMinutes: meeting.durationMinutes,
+      joinUrl: meeting.joinUrl,
       attendees
     });
     return meeting;

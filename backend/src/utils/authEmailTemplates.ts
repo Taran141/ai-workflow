@@ -1,12 +1,12 @@
 import { escapeHtml } from "./text";
 
-interface AuthEmail {
+export interface EmailContent {
   subject: string;
   text: string;
   html: string;
 }
 
-const layout = (heading: string, intro: string, buttonLabel: string, link: string, footer: string) => `
+export const layout = (heading: string, intro: string, buttonLabel: string, link: string, footer: string) => `
   <div style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.6; max-width: 520px;">
     <h2 style="margin-bottom: 8px;">${escapeHtml(heading)}</h2>
     <p>${escapeHtml(intro)}</p>
@@ -20,7 +20,7 @@ const layout = (heading: string, intro: string, buttonLabel: string, link: strin
   </div>
 `;
 
-export const buildPasswordResetEmail = (name: string, link: string, validMinutes: number): AuthEmail => {
+export const buildPasswordResetEmail = (name: string, link: string, validMinutes: number): EmailContent => {
   const intro = `Hi ${name}, we received a request to reset your AI Workflow password.`;
   const footer = `This link expires in ${validMinutes} minutes and can be used once. If you did not ask for a reset, you can ignore this email.`;
   return {
@@ -30,7 +30,7 @@ export const buildPasswordResetEmail = (name: string, link: string, validMinutes
   };
 };
 
-export const buildEmailVerificationEmail = (name: string, link: string, validHours: number): AuthEmail => {
+export const buildEmailVerificationEmail = (name: string, link: string, validHours: number): EmailContent => {
   const intro = `Hi ${name}, please confirm this is your email address so we can send you workflow notifications.`;
   const footer = `This link expires in ${validHours} hours. If you did not create an account, you can ignore this email.`;
   return {
@@ -40,7 +40,7 @@ export const buildEmailVerificationEmail = (name: string, link: string, validHou
   };
 };
 
-export const buildLoginCodeEmail = (name: string, code: string, validMinutes: number): AuthEmail => {
+export const buildLoginCodeEmail = (name: string, code: string, validMinutes: number): EmailContent => {
   const intro = `Hi ${name}, use this code to sign in to AI Workflow.`;
   const footer = `The code expires in ${validMinutes} minutes and can be used once. If you did not try to sign in, you can ignore this email; your password is unchanged.`;
   return {
