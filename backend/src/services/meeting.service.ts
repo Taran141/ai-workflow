@@ -1,4 +1,3 @@
-import { randomBytes } from "crypto";
 import { StatusCodes } from "http-status-codes";
 import { DomainEvents } from "../constants/events";
 import { MeetingRepository } from "../repositories/meeting.repository";
@@ -8,6 +7,7 @@ import { buildPagination } from "../utils/pagination";
 import { unique } from "../utils/text";
 import { CreateMeetingInput } from "../validators/meeting.validator";
 import { eventBus } from "./eventBus.service";
+import { VideoRoomService } from "./videoRoom.service";
 
 type Actor = Express.UserPayload;
 
@@ -16,7 +16,8 @@ const MAX_DURATION_MS = 480 * 60_000;
 export class MeetingService {
   constructor(
     private readonly meetingRepository = new MeetingRepository(),
-    private readonly userRepository = new UserRepository()
+    private readonly userRepository = new UserRepository(),
+    private readonly videoRoomService = new VideoRoomService()
   ) {}
 
   /** Meetings you organize or are invited to (admins see all) that may not have ended yet, soonest first. */
@@ -40,15 +41,15 @@ export class MeetingService {
       throw new AppError(StatusCodes.BAD_REQUEST, "One or more attendees do not exist");
     }
 
+    const startsAt = new Date(payload.startsAt);
     const meeting = await this.meetingRepository.create({
       title: payload.title,
       description: payload.description,
-      startsAt: new Date(payload.startsAt),
+      startsAt,
       durationMinutes: payload.durationMinutes,
       createdBy: actor.userId,
       attendees,
-      // meet.jit.si redirects rooms whose name starts with "flow" to its home page, so don't start with that.
-      joinUrl: `https://meet.jit.si/WorkflowMeeting-${randomBytes(12).toString("hex")}`
+      joinUrl: await this.videoRoomService.create(new Date(startsAt.getTime() + payload.durationMinutes * 60_000))
     });
 
     eventBus.emit(DomainEvents.MEETING_SCHEDULED, {

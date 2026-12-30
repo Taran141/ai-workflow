@@ -29,6 +29,8 @@ minute while it wakes up. Data is safe: it lives in Atlas.
   Without it, workflows come from the built-in template.
 - **Email:** a Gmail address and a Gmail [app password](https://support.google.com/accounts/answer/185833),
   ideally from a separate Gmail account made for the demo. Without it, email is skipped.
+- **Video calls:** an API key from [Daily](https://dashboard.daily.co) (10,000 free participant-minutes a month)
+  opens calls inside the app. Without it, meetings open public meet.jit.si rooms in a new tab.
 - Leave SMS (Twilio) off: every message costs money.
 
 ## 3. Create the services on Render
@@ -37,7 +39,7 @@ minute while it wakes up. Data is safe: it lives in Atlas.
 2. **New → Blueprint**, pick the `ai-workflow` repository, branch `master`.
 3. Render reads `render.yaml` and asks for the secret values:
    - `MONGODB_URI`: the Atlas string from step 1 (required)
-   - `GEMINI_API_KEY`, `EMAIL_USER`, `EMAIL_PASS`: optional, leave blank to skip
+   - `GEMINI_API_KEY`, `EMAIL_USER`, `EMAIL_PASS`, `DAILY_API_KEY`: optional, leave blank to skip
 4. Click **Apply**. Render creates the web service `ai-workflow` and the Redis `ai-workflow-redis`,
    generates `JWT_SECRET`, and starts the first build (about 5 to 10 minutes).
 

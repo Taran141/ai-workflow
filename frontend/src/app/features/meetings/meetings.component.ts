@@ -2,6 +2,7 @@ import { Component, OnInit, inject } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
 import { MatSnackBar } from "@angular/material/snack-bar";
+import { DomSanitizer, SafeResourceUrl } from "@angular/platform-browser";
 import { User } from "../../core/models/auth.models";
 import { Meeting } from "../../core/models/workflow.models";
 import { ApiService } from "../../core/services/api.service";
@@ -11,6 +12,8 @@ import { UserDirectoryService } from "../../core/services/user-directory.service
 
 // Rooms open 10 minutes early so people can check their camera and mic.
 const JOIN_EARLY_MS = 10 * 60_000;
+// Only Daily rooms can run inside the app; other links (older meetings) open in a new tab.
+const DAILY_ROOM = /^https:\/\/[a-z0-9-]+\.daily\.co\//;
 
 @Component({
   selector: "app-meetings",
@@ -100,9 +103,16 @@ const JOIN_EARLY_MS = 10 * 60_000;
         </div>
         <div class="toolbar-actions meeting-actions">
           <ng-container [ngSwitch]="stateOf(meeting)">
-            <a *ngSwitchCase="'open'" mat-flat-button color="primary" [href]="meeting.joinUrl" target="_blank" rel="noopener">
-              <mat-icon>videocam</mat-icon> Join
-            </a>
+            <ng-container *ngSwitchCase="'open'">
+              <button *ngIf="opensInApp(meeting); else newTab" mat-flat-button color="primary" (click)="join(meeting, callWindow)">
+                <mat-icon>videocam</mat-icon> Join
+              </button>
+              <ng-template #newTab>
+                <a mat-flat-button color="primary" [href]="meeting.joinUrl" target="_blank" rel="noopener">
+                  <mat-icon>videocam</mat-icon> Join
+                </a>
+              </ng-template>
+            </ng-container>
             <span *ngSwitchCase="'soon'" class="status-pill">Join opens 10 min before</span>
             <span *ngSwitchCase="'ended'" class="status-pill">Ended</span>
           </ng-container>
@@ -110,6 +120,18 @@ const JOIN_EARLY_MS = 10 * 60_000;
         </div>
       </div>
     </div>
+
+    <!-- Leave clears the call itself: browsers delay the close event while the tab is hidden, and the mic would stay on.
+         Escape must not hang up. Chrome can ignore a prevented cancel, hence closedby; older browsers only know cancel. -->
+    <dialog #callWindow class="call-window" closedby="none" aria-labelledby="call-title" (cancel)="$event.preventDefault()" (close)="call = null">
+      <ng-container *ngIf="call">
+        <header>
+          <h2 id="call-title">{{ call.title }}</h2>
+          <button type="button" class="primary-action" (click)="call = null; callWindow.close()">Leave call</button>
+        </header>
+        <iframe [src]="call.url" title="Video call" allow="camera; microphone; display-capture; fullscreen; autoplay"></iframe>
+      </ng-container>
+    </dialog>
   `
 })
 export class MeetingsComponent implements OnInit {
@@ -118,11 +140,13 @@ export class MeetingsComponent implements OnInit {
   private readonly userDirectory = inject(UserDirectoryService);
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly sanitizer = inject(DomSanitizer);
 
   readonly durations = [15, 30, 45, 60, 90, 120];
   meetings: Meeting[] = [];
   users: User[] = [];
   isSaving = false;
+  call: { title: string; url: SafeResourceUrl } | null = null;
 
   readonly form = this.fb.nonNullable.group({
     // At least 2 characters, not counting spaces around them (the server trims).
@@ -189,6 +213,16 @@ export class MeetingsComponent implements OnInit {
       this.load();
       this.snackBar.open("Meeting cancelled.", "Dismiss", { duration: 3000 });
     });
+  }
+
+  opensInApp(meeting: Meeting) {
+    return DAILY_ROOM.test(meeting.joinUrl);
+  }
+
+  join(meeting: Meeting, callWindow: HTMLDialogElement) {
+    // Safe to trust: opensInApp() lets only Daily rooms get here.
+    this.call = { title: meeting.title, url: this.sanitizer.bypassSecurityTrustResourceUrl(meeting.joinUrl) };
+    callWindow.showModal();
   }
 
   canCancel(meeting: Meeting) {

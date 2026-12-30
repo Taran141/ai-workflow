@@ -1,3 +1,5 @@
+import { env } from "../src/config/env";
+import { MeetingModel } from "../src/models/Meeting";
 import { UserModel } from "../src/models/User";
 import { EmailService } from "../src/services/email.service";
 import { TestServer, TestUser, settleEvents, startTestServer } from "./helpers/testServer";
@@ -33,6 +35,34 @@ describe("meetings", () => {
     await settleEvents();
     const inbox = await server.as(carol.token).get("/notifications");
     expect(inbox.body.items.map((item: { title: string }) => item.title)).toContain("Meeting scheduled: Kickoff");
+  });
+
+  it("creates a Daily room that expires after the meeting, and saves nothing when Daily fails", async () => {
+    env.DAILY_API_KEY = "test-key";
+    const url = "https://team.daily.co/room";
+    const fetchMock = jest.spyOn(global, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({ url })));
+
+    try {
+      const startsAt = inAnHour();
+      const res = await server.as(bob.token).post("/meetings", { title: "On Daily", startsAt, durationMinutes: 45 });
+      expect(res.status).toBe(201);
+      expect(res.body.joinUrl).toBe(url);
+      const [endpoint, init] = fetchMock.mock.calls[0];
+      expect(endpoint).toBe("https://api.daily.co/v1/rooms");
+      expect(init?.headers).toMatchObject({ authorization: "Bearer test-key" });
+      const room = JSON.parse(String(init?.body));
+      expect(room.name).toMatch(/^WorkflowMeeting-[0-9a-f]{24}$/);
+      expect(room.properties.exp).toBe(Math.floor(Date.parse(startsAt) / 1000) + (45 + 60) * 60);
+
+      fetchMock.mockResolvedValueOnce(new Response('{"error":"authentication-error"}', { status: 401 }));
+      const failed = await server.as(bob.token).post("/meetings", { title: "Daily down", startsAt });
+      expect(failed.status).toBe(502);
+      expect(failed.body.message).toBe("Could not create the video room. Please try again.");
+      expect(await MeetingModel.countDocuments({ title: "Daily down" })).toBe(0);
+    } finally {
+      fetchMock.mockRestore();
+      env.DAILY_API_KEY = undefined;
+    }
   });
 
   it("shows a meeting only to its organizer, attendees and admins", async () => {

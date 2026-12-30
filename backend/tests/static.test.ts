@@ -14,7 +14,9 @@ describe("serving the built frontend (STATIC_DIR)", () => {
     const app = createApp();
 
     expect((await request(app).get("/main.js")).text).toContain("console.log('app')");
-    expect((await request(app).get("/")).text).toContain("<app-root>");
+    const shell = await request(app).get("/");
+    expect(shell.text).toContain("<app-root>");
+    expect(shell.headers["content-security-policy"]).toContain("frame-src 'self' https://*.daily.co"); // video calls
     expect((await request(app).get("/workflows/123")).text).toContain("<app-root>");
     expect((await request(app).get("/api/health/live")).body).toEqual({ status: "ok" });
     expect((await request(app).get("/api/no-such-route")).text).not.toContain("<app-root>");

@@ -17,7 +17,8 @@ export const createApp = () => {
   app.set("trust proxy", env.TRUST_PROXY);
   // First, so every response (errors included) carries a request id.
   app.use(requestLogger);
-  app.use(helmet());
+  // Video calls run in a Daily iframe on the Meetings page.
+  app.use(helmet({ contentSecurityPolicy: { directives: { "frame-src": ["'self'", "https://*.daily.co"] } } }));
   app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());

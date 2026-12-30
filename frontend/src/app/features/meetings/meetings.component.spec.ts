@@ -79,4 +79,35 @@ describe("MeetingsComponent", () => {
     answerList([]);
     expect(component.meetings).toEqual([]);
   });
+
+  it("opens Daily calls inside the app, keeps them open while the list reloads, and hangs up on Leave", () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const now = new Date().toISOString();
+    changed.next({});
+    answerList([meeting({ startsAt: now, joinUrl: "https://team.daily.co/room" })]);
+    fixture.detectChanges();
+
+    page.querySelector<HTMLButtonElement>(".meeting-actions button")!.click();
+    fixture.detectChanges();
+    const frame = page.querySelector("iframe")!;
+    expect(frame.src).toBe("https://team.daily.co/room");
+
+    changed.next({});
+    answerList([]);
+    fixture.detectChanges();
+    expect(page.querySelector("iframe")).toBe(frame);
+
+    page.querySelector<HTMLButtonElement>(".call-window button")!.click();
+    fixture.detectChanges();
+    expect(page.querySelector("iframe")).toBeNull();
+  });
+
+  it("opens any other link in a new tab, even one that only looks like Daily", () => {
+    changed.next({});
+    answerList([meeting({ startsAt: new Date().toISOString(), joinUrl: "https://evil.test/team.daily.co/" })]);
+    fixture.detectChanges();
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(".meeting-actions a")!;
+    expect(link.href).toBe("https://evil.test/team.daily.co/");
+    expect(link.target).toBe("_blank");
+  });
 });

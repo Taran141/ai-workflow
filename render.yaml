@@ -40,6 +40,8 @@ services:
         sync: false
       - key: EMAIL_PASS
         sync: false
+      - key: DAILY_API_KEY
+        sync: false
 
   - type: keyvalue
     name: ai-workflow-redis
