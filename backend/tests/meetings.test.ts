@@ -1,3 +1,4 @@
+import jwt from "jsonwebtoken";
 import { env } from "../src/config/env";
 import { MeetingModel } from "../src/models/Meeting";
 import { UserModel } from "../src/models/User";
@@ -62,6 +63,45 @@ describe("meetings", () => {
     } finally {
       fetchMock.mockRestore();
       env.DAILY_API_KEY = undefined;
+    }
+  });
+
+  it("gives LiveKit passes only to people in the meeting, and only around its time", async () => {
+    const secret = "livekit-test-secret";
+    Object.assign(env, { LIVEKIT_URL: "wss://calls.test", LIVEKIT_API_KEY: "key", LIVEKIT_API_SECRET: secret });
+    try {
+      const startsAt = new Date(Date.now() + 5 * 60_000).toISOString();
+      const created = await server.as(bob.token).post("/meetings", { title: "On LiveKit", startsAt, attendees: [carol.id] });
+      expect(created.body.joinUrl).toBe("http://localhost:4200/meetings");
+      const path = `/meetings/${created.body._id}/join`;
+
+      for (const [user, name] of [[bob, "Bob"], [carol, "Carol"], [alice, "Alice"]] as const) {
+        const res = await server.as(user.token).post(path, {});
+        expect(res.status).toBe(200);
+        expect(res.body.url).toBe("wss://calls.test");
+        expect(jwt.verify(res.body.token, secret)).toMatchObject({
+          iss: "key",
+          sub: user.id,
+          name,
+          video: { roomJoin: true, room: created.body._id }
+        });
+      }
+      const outsider = await server.as(dave.token).post(path, {});
+      expect(outsider.status).toBe(404);
+      expect(outsider.body.token).toBeUndefined();
+
+      const opens = async (minutesFromNow: number) => {
+        await MeetingModel.updateOne({ _id: created.body._id }, { startsAt: new Date(Date.now() + minutesFromNow * 60_000) });
+        return (await server.as(bob.token).post(path, {})).status;
+      };
+      expect(await opens(15)).toBe(409);
+      expect(await opens(-85)).toBe(200); // 30 minutes long, plus an hour to rejoin
+      expect(await opens(-95)).toBe(409);
+
+      env.LIVEKIT_API_SECRET = undefined;
+      expect(await opens(0)).toBe(503);
+    } finally {
+      Object.assign(env, { LIVEKIT_URL: undefined, LIVEKIT_API_KEY: undefined, LIVEKIT_API_SECRET: undefined });
     }
   });
 

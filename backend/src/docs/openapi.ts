@@ -280,6 +280,17 @@ export const buildOpenApiDocument = () => {
     body: createMeetingSchema.shape.body,
     responses: { 201: json(Meeting, "Created"), 400: errors[400], 401: errors[401] }
   });
+  route("post", "/meetings/{id}/join", "Meetings", "Get a short-lived pass into the meeting's LiveKit call, from 10 minutes before it starts", {
+    params: idParams,
+    responses: {
+      200: json(z.object({ url: z.string(), token: z.string() }), "Pass"),
+      400: errors[400],
+      401: errors[401],
+      404: errors[404],
+      409: { description: "The meeting is not open right now" },
+      503: { description: "LiveKit is not set up" }
+    }
+  });
   route("delete", "/meetings/{id}", "Meetings", "Cancel a meeting (organizer or admin); attendees are notified", {
     params: idParams,
     responses: { 204: noContent, ...errors }

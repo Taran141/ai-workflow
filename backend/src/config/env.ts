@@ -31,7 +31,11 @@ const envSchema = z.object({
   EMAIL_PASS: z.string().optional(),
   // Sends email over HTTPS instead of Gmail SMTP, from EMAIL_USER.
   BREVO_API_KEY: z.string().optional(),
-  // Meetings use Daily video rooms when set, and public meet.jit.si rooms otherwise.
+  // Calls run on LiveKit inside the app when all three are set.
+  LIVEKIT_URL: z.string().regex(/^wss?:\/\//, "must start with wss://").optional(),
+  LIVEKIT_API_KEY: z.string().optional(),
+  LIVEKIT_API_SECRET: z.string().optional(),
+  // Without LiveKit, meetings use Daily video rooms when set, and public meet.jit.si rooms otherwise.
   DAILY_API_KEY: z.string().optional(),
   TWILIO_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),

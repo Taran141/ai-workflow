@@ -46,7 +46,8 @@ EthioDeploy publishes no fixed outgoing IP, so the long database password is wha
    | `TRUST_PROXY` | `2` to start with; see step 5 |
    | `GEMINI_API_KEY` | optional, see [DEPLOY.md](DEPLOY.md#2-optional-keys) |
    | `EMAIL_USER`, `BREVO_API_KEY` | optional, for email: a sender address verified in [Brevo](https://www.brevo.com) (free plan) and a Brevo API key. Gmail's `EMAIL_PASS` does not work here: connections to Gmail's mail server time out |
-   | `DAILY_API_KEY` | optional, for video calls inside the app: an API key from [Daily](https://dashboard.daily.co) (10,000 free participant-minutes a month). Without it, meetings open public meet.jit.si rooms in a new tab |
+   | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | optional, for video calls inside the app: from a [LiveKit](https://cloud.livekit.io) project's API keys page. Set them only here, never on Netlify |
+   | `DAILY_API_KEY` | optional, used for calls when LiveKit is not set: an API key from [Daily](https://dashboard.daily.co) (10,000 free participant-minutes a month). Without either, meetings open public meet.jit.si rooms in a new tab |
 
    Do not set `PORT` (EthioDeploy sets it), `REDIS_URL` or `STATIC_DIR`.
 5. Deploy. `https://<project>.ethiodeploy.app/api/health` should answer `{"status":"ok"}`, and

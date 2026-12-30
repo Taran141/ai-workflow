@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from "@angular/core";
+import { Component, DestroyRef, OnInit, inject } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
 import { MatSnackBar } from "@angular/material/snack-bar";
@@ -12,7 +12,8 @@ import { UserDirectoryService } from "../../core/services/user-directory.service
 
 // Rooms open 10 minutes early so people can check their camera and mic.
 const JOIN_EARLY_MS = 10 * 60_000;
-// Only Daily rooms can run inside the app; other links (older meetings) open in a new tab.
+// LiveKit calls link to this page, and Daily rooms run in a frame; other links (older meetings) open in a new tab.
+const LIVEKIT_CALL = /^https?:\/\/[^/]+\/meetings$/;
 const DAILY_ROOM = /^https:\/\/[a-z0-9-]+\.daily\.co\//;
 
 @Component({
@@ -104,7 +105,7 @@ const DAILY_ROOM = /^https:\/\/[a-z0-9-]+\.daily\.co\//;
         <div class="toolbar-actions meeting-actions">
           <ng-container [ngSwitch]="stateOf(meeting)">
             <ng-container *ngSwitchCase="'open'">
-              <button *ngIf="opensInApp(meeting); else newTab" mat-flat-button color="primary" (click)="join(meeting, callWindow)">
+              <button *ngIf="opensInApp(meeting); else newTab" mat-flat-button color="primary" [disabled]="isJoining" (click)="join(meeting, callWindow)">
                 <mat-icon>videocam</mat-icon> Join
               </button>
               <ng-template #newTab>
@@ -129,7 +130,8 @@ const DAILY_ROOM = /^https:\/\/[a-z0-9-]+\.daily\.co\//;
           <h2 id="call-title">{{ call.title }}</h2>
           <button type="button" class="primary-action" (click)="call = null; callWindow.close()">Leave call</button>
         </header>
-        <iframe [src]="call.url" title="Video call" allow="camera; microphone; display-capture; fullscreen; autoplay"></iframe>
+        <app-livekit-call *ngIf="call.pass as pass" [url]="pass.url" [token]="pass.token"></app-livekit-call>
+        <iframe *ngIf="call.frame" [src]="call.frame" title="Video call" allow="camera; microphone; display-capture; fullscreen; autoplay"></iframe>
       </ng-container>
     </dialog>
   `
@@ -141,12 +143,14 @@ export class MeetingsComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly durations = [15, 30, 45, 60, 90, 120];
   meetings: Meeting[] = [];
   users: User[] = [];
   isSaving = false;
-  call: { title: string; url: SafeResourceUrl } | null = null;
+  isJoining = false;
+  call: { title: string; frame?: SafeResourceUrl; pass?: { url: string; token: string } } | null = null;
 
   readonly form = this.fb.nonNullable.group({
     // At least 2 characters, not counting spaces around them (the server trims).
@@ -216,12 +220,27 @@ export class MeetingsComponent implements OnInit {
   }
 
   opensInApp(meeting: Meeting) {
-    return DAILY_ROOM.test(meeting.joinUrl);
+    return LIVEKIT_CALL.test(meeting.joinUrl) || DAILY_ROOM.test(meeting.joinUrl);
   }
 
   join(meeting: Meeting, callWindow: HTMLDialogElement) {
-    // Safe to trust: opensInApp() lets only Daily rooms get here.
-    this.call = { title: meeting.title, url: this.sanitizer.bypassSecurityTrustResourceUrl(meeting.joinUrl) };
+    if (LIVEKIT_CALL.test(meeting.joinUrl)) {
+      this.isJoining = true;
+      this.api
+        .post<{ url: string; token: string }>(`/meetings/${meeting._id}/join`, {})
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (pass) => {
+            this.isJoining = false;
+            this.call = { title: meeting.title, pass };
+            callWindow.showModal();
+          },
+          error: () => (this.isJoining = false)
+        });
+      return;
+    }
+    // Safe to trust: opensInApp() lets only LiveKit calls and Daily rooms get here.
+    this.call = { title: meeting.title, frame: this.sanitizer.bypassSecurityTrustResourceUrl(meeting.joinUrl) };
     callWindow.showModal();
   }
 

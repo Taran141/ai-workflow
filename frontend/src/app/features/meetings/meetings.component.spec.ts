@@ -1,5 +1,6 @@
 import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { Component, Input } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideNoopAnimations } from "@angular/platform-browser/animations";
 import { NEVER, Subject } from "rxjs";
@@ -9,6 +10,12 @@ import { AuthStateService } from "../../core/services/auth-state.service";
 import { SocketService } from "../../core/services/socket.service";
 import { SharedModule } from "../../shared/shared.module";
 import { MeetingsComponent } from "./meetings.component";
+
+@Component({ selector: "app-livekit-call", template: "{{ url }} {{ token }}" })
+class StubCallComponent {
+  @Input() url = "";
+  @Input() token = "";
+}
 
 describe("MeetingsComponent", () => {
   let httpTesting: HttpTestingController;
@@ -38,7 +45,7 @@ describe("MeetingsComponent", () => {
   beforeEach(() => {
     changed = new Subject();
     TestBed.configureTestingModule({
-      declarations: [MeetingsComponent],
+      declarations: [MeetingsComponent, StubCallComponent],
       imports: [SharedModule],
       providers: [
         provideHttpClient(),
@@ -100,6 +107,22 @@ describe("MeetingsComponent", () => {
     page.querySelector<HTMLButtonElement>(".call-window button")!.click();
     fixture.detectChanges();
     expect(page.querySelector("iframe")).toBeNull();
+  });
+
+  it("joins LiveKit calls with a pass from the server, and hangs up on Leave", () => {
+    const page: HTMLElement = fixture.nativeElement;
+    changed.next({});
+    answerList([meeting({ startsAt: new Date().toISOString(), joinUrl: "https://app.test/meetings" })]);
+    fixture.detectChanges();
+
+    page.querySelector<HTMLButtonElement>(".meeting-actions button")!.click();
+    httpTesting.expectOne({ method: "POST", url: "/api/meetings/m1/join" }).flush({ url: "wss://calls.test", token: "pass" });
+    fixture.detectChanges();
+    expect(page.querySelector("app-livekit-call")!.textContent).toBe("wss://calls.test pass");
+
+    page.querySelector<HTMLButtonElement>(".call-window header button")!.click();
+    fixture.detectChanges();
+    expect(page.querySelector("app-livekit-call")).toBeNull();
   });
 
   it("opens any other link in a new tab, even one that only looks like Daily", () => {

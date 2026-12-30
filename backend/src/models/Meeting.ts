@@ -8,7 +8,7 @@ export interface MeetingDocument {
   durationMinutes: number;
   createdBy: Types.ObjectId | string;
   attendees: Array<Types.ObjectId | string>;
-  /** Video room for the call; the random room name is what keeps outsiders out. */
+  /** Where to join: the Meetings page for LiveKit calls, otherwise a room whose random name keeps outsiders out. */
   joinUrl: string;
   createdAt: Date;
   updatedAt: Date;

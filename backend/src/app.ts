@@ -17,8 +17,16 @@ export const createApp = () => {
   app.set("trust proxy", env.TRUST_PROXY);
   // First, so every response (errors included) carries a request id.
   app.use(requestLogger);
-  // Video calls run in a Daily iframe on the Meetings page.
-  app.use(helmet({ contentSecurityPolicy: { directives: { "frame-src": ["'self'", "https://*.daily.co"] } } }));
+  // Video calls on the Meetings page: Daily runs in an iframe, LiveKit connects from the page itself.
+  const liveKitSources = ["https://*.livekit.cloud", "wss://*.livekit.cloud"];
+  if (env.LIVEKIT_URL) liveKitSources.push(env.LIVEKIT_URL, env.LIVEKIT_URL.replace(/^ws/, "http"));
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: { "frame-src": ["'self'", "https://*.daily.co"], "connect-src": ["'self'", ...liveKitSources] }
+      }
+    })
+  );
   app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());

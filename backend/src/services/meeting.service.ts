@@ -64,13 +64,18 @@ export class MeetingService {
     return meeting;
   }
 
+  /** What the browser needs to enter the meeting's LiveKit call. */
+  async join(id: string, actor: Actor) {
+    const { meeting } = await this.getVisible(id, actor);
+    const [user] = await this.userRepository.findManyByIds([actor.userId]);
+    return this.videoRoomService.createPass(
+      { id, startsAt: meeting.startsAt, durationMinutes: meeting.durationMinutes },
+      { id: actor.userId, name: user?.name ?? "Teammate" }
+    );
+  }
+
   async cancel(id: string, actor: Actor) {
-    const meeting = await this.meetingRepository.findById(id);
-    const isOrganizer = meeting?.createdBy.toString() === actor.userId;
-    const isAttendee = meeting?.attendees.some((userId) => userId.toString() === actor.userId);
-    if (!meeting || (!isOrganizer && !isAttendee && actor.role !== "admin")) {
-      throw new AppError(StatusCodes.NOT_FOUND, "Meeting not found");
-    }
+    const { meeting, isOrganizer } = await this.getVisible(id, actor);
     if (!isOrganizer && actor.role !== "admin") {
       throw new AppError(StatusCodes.FORBIDDEN, "Only the organizer or an admin can cancel this meeting");
     }
@@ -83,5 +88,16 @@ export class MeetingService {
       startsAt: meeting.startsAt.toISOString(),
       attendees: unique([meeting.createdBy.toString(), ...meeting.attendees.map(String)])
     });
+  }
+
+  /** The meeting, if this person organizes it, is invited or is an admin; "not found" for anyone else. */
+  private async getVisible(id: string, actor: Actor) {
+    const meeting = await this.meetingRepository.findById(id);
+    const isOrganizer = meeting?.createdBy.toString() === actor.userId;
+    const isAttendee = meeting?.attendees.some((userId) => userId.toString() === actor.userId);
+    if (!meeting || (!isOrganizer && !isAttendee && actor.role !== "admin")) {
+      throw new AppError(StatusCodes.NOT_FOUND, "Meeting not found");
+    }
+    return { meeting, isOrganizer };
   }
 }

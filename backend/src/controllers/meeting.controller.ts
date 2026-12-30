@@ -19,6 +19,10 @@ export class MeetingController {
     res.status(StatusCodes.CREATED).json(meeting);
   }
 
+  async join(req: Request, res: Response) {
+    res.status(StatusCodes.OK).json(await meetingService.join(req.params.id as string, req.user!));
+  }
+
   async cancel(req: Request, res: Response) {
     await meetingService.cancel(req.params.id as string, req.user!);
     res.status(StatusCodes.NO_CONTENT).send();
